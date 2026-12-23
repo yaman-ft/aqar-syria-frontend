@@ -1,0 +1,9 @@
+{
+  "/api/v1/listings": { "target": "http://localhost:8000" },
+  "/api/v1/countries": { "target": "http://localhost:8000" },
+  "/api/v1/login": { "target": "http://localhost:8000" },
+  "/api/v1/logout": { "target": "http://localhost:8000" },
+  "/api/v1/me": { "target": "http://localhost:8000" },
+  "/api/v1/me/organization-context": { "target": "http://localhost:8000" },
+  "/sanctum/csrf-cookie": { "target": "http://localhost:8000" }
+}

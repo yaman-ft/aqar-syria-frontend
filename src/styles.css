@@ -1,3 +1,59 @@
-/* You can add global styles to this file, and also import other style files */
-
+@import '@fontsource/tajawal/400.css';
+@import '@fontsource/tajawal/700.css';
+@import '@fontsource/tajawal/800.css';
+@import '@fontsource/inter/latin-400.css';
+@import '@fontsource/inter/latin-700.css';
+@import '@fontsource/inter/latin-800.css';
 @import 'tailwindcss';
+
+:root {
+  --primary: #0f766e;
+  --accent: #14b8a6;
+  --background: #f8fafc;
+  --main-text: #0f172a;
+  --surface: #ffffff;
+  --border: #e2e8f0;
+  --secondary-text: #475569;
+  background: var(--background);
+  color: var(--main-text);
+  font-family: Inter, sans-serif;
+}
+:root[lang='ar'] {
+  font-family: Tajawal, sans-serif;
+}
+.container {
+  width: min(1120px, calc(100% - 2rem));
+  margin-inline: auto;
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  padding: 1.5rem;
+}
+.button {
+  display: inline-block;
+  border-radius: 0.65rem;
+  padding: 0.75rem 1.15rem;
+  background: var(--primary);
+  color: white;
+  cursor: pointer;
+}
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+label {
+  display: grid;
+  gap: 0.4rem;
+}
+input {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  min-width: 0;
+}
