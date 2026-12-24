@@ -1,0 +1,115 @@
+<a class="skip" href="#main-content">{{ locale.t('skip') }}</a>
+<header [class.scrolled]="scrolled()" [class.menu-open]="expanded()">
+  <div class="market-container header-row">
+    <a class="brand" routerLink="/" (click)="expanded.set(false)"><app-brand-logo /></a>
+    @if (!compact()) {
+      <button
+        #menuButton
+        class="button secondary menu-toggle"
+        type="button"
+        aria-controls="market-nav"
+        [attr.aria-label]="locale.t('menu')"
+        [attr.aria-expanded]="expanded()"
+        (click)="expanded.update((value) => !value)"
+      >
+        <span class="pi pi-bars" aria-hidden="true"></span
+        ><span class="menu-label">{{ locale.t('menu') }}</span>
+      </button>
+      <nav
+        id="market-nav"
+        tabindex="-1"
+        [class.open]="expanded()"
+        [attr.aria-label]="locale.t('navigation')"
+        (keydown.escape)="expanded.set(false); menuButton.focus()"
+      >
+        <a
+          routerLink="/"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="expanded.set(false)"
+          >{{ locale.t('home') }}</a
+        >
+        <a
+          routerLink="/listings"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'exact',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          [queryParams]="{ purpose: 'sale' }"
+          (click)="expanded.set(false)"
+          >{{ locale.t('sale') }}</a
+        >
+        <a
+          routerLink="/listings"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'exact',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          [queryParams]="{ purpose: 'rent' }"
+          (click)="expanded.set(false)"
+          >{{ locale.t('rent') }}</a
+        >
+        <a
+          routerLink="/listings"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{ exact: true }"
+          (click)="expanded.set(false)"
+          >{{ locale.t('listings') }}</a
+        >
+        <a
+          routerLink="/map"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="expanded.set(false)"
+          >{{ locale.t('map') }}</a
+        >
+        <a class="add-link" routerLink="/" fragment="advertise" (click)="expanded.set(false)">{{
+          locale.t('add')
+        }}</a>
+      </nav>
+    }
+    <div class="actions">
+      <button
+        type="button"
+        class="language"
+        [attr.aria-label]="locale.t('language')"
+        (click)="locale.toggle()"
+      >
+        <span class="pi pi-globe" aria-hidden="true"></span>
+        @if (locale.current() === 'ar') {
+          <span lang="en">EN</span>
+        } @else {
+          <span lang="ar">عربي</span>
+        }
+      </button>
+      @if (auth.user()) {
+        <a class="account" routerLink="/dashboard" (click)="expanded.set(false)">{{
+          locale.t('dashboard')
+        }}</a>
+      } @else {
+        <a
+          class="account"
+          routerLink="/auth/login"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="expanded.set(false)"
+          >{{ locale.t('login') }}</a
+        >
+        <a
+          class="signup-link"
+          routerLink="/auth/signup"
+          routerLinkActive="current"
+          ariaCurrentWhenActive="page"
+          (click)="expanded.set(false)"
+          >{{ locale.t('signup') }}</a
+        >
+      }
+    </div>
+  </div>
+</header>

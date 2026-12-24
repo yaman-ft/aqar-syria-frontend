@@ -1,0 +1,172 @@
+@layer base {
+  html {
+    color: var(--main-text);
+    background: var(--background);
+  }
+  body {
+    font-family: var(--font-market);
+    line-height: 1.55;
+  }
+  button:not(:disabled),
+  select {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: var(--focus);
+    outline-offset: 3px;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  h1 {
+    font-size: clamp(2.15rem, 5vw, 4.15rem);
+    font-weight: 800;
+  }
+  h2 {
+    font-size: clamp(1.55rem, 3vw, 2.4rem);
+    font-weight: 800;
+  }
+  h3 {
+    font-weight: 700;
+  }
+}
+@layer components {
+  .market-container {
+    width: min(var(--content), calc(100% - var(--gutter) * 2));
+    margin-inline: auto;
+  }
+  .section {
+    padding-block: var(--section);
+  }
+  .card {
+    padding: clamp(16px, 2vw, 24px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .button {
+    display: inline-flex;
+    min-height: var(--control-height);
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 0.55rem 1rem;
+    border-radius: var(--control-radius);
+    border: 1px solid transparent;
+    background: var(--primary);
+    color: white;
+    font-weight: 700;
+    text-align: center;
+    transition: background var(--motion);
+  }
+  .button:hover {
+    background: var(--primary-hover);
+  }
+  .button:active {
+    background: var(--primary-active);
+  }
+  .button:disabled {
+    opacity: 0.6;
+  }
+  .button.secondary {
+    background: var(--surface);
+    color: var(--primary);
+    border-color: var(--border);
+  }
+  .button.secondary:hover {
+    background: var(--mist);
+  }
+  .field {
+    display: grid;
+    align-content: start;
+    gap: 0.35rem;
+    min-width: 0;
+    font-weight: 700;
+  }
+  .field :is(input:not([type='checkbox']), select, textarea) {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--control-height);
+    border-radius: var(--control-radius);
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--border);
+    color: var(--main-text);
+    background: var(--surface);
+    font-weight: 400;
+  }
+  .muted {
+    color: var(--secondary-text);
+  }
+  .section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    justify-content: space-between;
+    align-items: end;
+    margin-block-end: 1.2rem;
+  }
+  .listing-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 245px), 1fr));
+    gap: 1rem;
+  }
+  .empty-panel {
+    text-align: center;
+    padding: clamp(24px, 5vw, 60px);
+    background: var(--surface);
+    border: 1px dashed #b6ccc8;
+    border-radius: var(--radius);
+  }
+  .crumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    color: var(--secondary-text);
+    margin-block-end: 1rem;
+  }
+  .crumbs a,
+  .text-link {
+    color: var(--primary-hover);
+    font-weight: 700;
+  }
+  .eyebrow {
+    color: var(--primary-hover);
+    font-weight: 800;
+  }
+  .media-fallback {
+    display: grid;
+    place-items: center;
+    background: repeating-linear-gradient(45deg, #edf5f2, #edf5f2 14px, #e8f2ee 14px, #e8f2ee 28px);
+    color: var(--primary-hover);
+  }
+  .aq-map-price {
+    display: inline-block;
+    white-space: nowrap;
+    border-radius: 6px;
+    background: var(--primary-hover);
+    color: white;
+    font: 700 0.88rem var(--font-market);
+    padding: 0.4rem 0.55rem;
+    box-shadow: var(--shadow);
+  }
+  .aq-map-price.aq-map-selected {
+    background: #073631;
+    outline: 3px solid #b6e8df;
+  }
+  .aq-map-price.aq-map-cluster {
+    min-width: 34px;
+    min-height: 34px;
+    text-align: center;
+    border-radius: 999px;
+    border: 2px solid white;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0ms;
+  }
+}

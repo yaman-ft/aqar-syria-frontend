@@ -1,0 +1,176 @@
+<section class="hero">
+  <img
+    class="hero-photo animated-photo"
+    src="/market-architecture-1600.jpg"
+    srcset="/market-architecture-900.jpg 900w, /market-architecture-1600.jpg 1600w"
+    sizes="100vw"
+    width="1600"
+    height="800"
+    fetchpriority="high"
+    alt=""
+  />
+  <div class="ambient-layer hero-ambient" aria-hidden="true"></div>
+  <div class="market-container hero-content">
+    <p class="hero-label">{{ locale.t('offers') }}</p>
+    <h1>{{ locale.t('marketTitle') }}</h1>
+    <p class="hero-copy">{{ locale.t('homeText') }}</p>
+  </div>
+</section>
+<div class="market-container home-search">
+  <app-search-form
+    class="card search-card"
+    [compact]="true"
+    [state]="initial"
+    (apply)="search($event)"
+  />
+</div>
+<nav class="market-container quick-routes" [attr.aria-label]="locale.t('navigation')">
+  <a routerLink="/listings" [queryParams]="{ purpose: 'sale' }"
+    ><i class="pi pi-home" aria-hidden="true"></i>{{ locale.t('sale') }}</a
+  >
+  <a routerLink="/listings" [queryParams]="{ purpose: 'rent' }"
+    ><i class="pi pi-building" aria-hidden="true"></i>{{ locale.t('rent') }}</a
+  >
+  <a routerLink="/map"><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('discover') }}</a>
+</nav>
+<section class="market-container section categories">
+  <div class="section-heading">
+    <h2>{{ locale.t('categories') }}</h2>
+    <a class="text-link" routerLink="/listings"
+      >{{ locale.t('browse') }} <i class="pi pi-arrow-up-right" aria-hidden="true"></i
+    ></a>
+  </div>
+  @let typesState = types();
+  @switch (typesState.kind) {
+    @case ('loading') {
+      <app-loading-indicator />
+    }
+    @case ('error') {
+      <app-request-feedback [message]="typesState.error" />
+    }
+    @case ('ready') {
+      <div class="type-grid">
+        @for (type of typesState.value.slice(0, 8); track type.id) {
+          <a class="category" routerLink="/listings" [queryParams]="{ property_type_id: type.id }">
+            <span
+              class="category-icon pi"
+              [class.pi-building]="type.code === 'apartment'"
+              [class.pi-home]="type.code === 'house' || type.code === 'villa'"
+              [class.pi-th-large]="!['apartment', 'house', 'villa'].includes(type.code)"
+              aria-hidden="true"
+            ></span>
+            <bdi>{{ name(type, locale.current()) }}</bdi><i
+              class="pi pi-arrow-up-right category-arrow"
+              aria-hidden="true"
+            ></i>
+          </a>
+        } @empty {
+          <p class="muted">{{ locale.t('noCategories') }}</p>
+        }
+      </div>
+    }
+  }
+</section>
+<section class="latest section">
+  <div class="market-container">
+    <div class="section-heading">
+      <h2>{{ locale.t('latest') }}</h2>
+      <a class="button secondary" routerLink="/listings">{{ locale.t('browse') }}</a>
+    </div>
+    @let result = latest();
+    @switch (result.kind) {
+      @case ('loading') {
+        <app-loading-indicator class="empty-panel" />
+      }
+      @case ('error') {
+        <div class="empty-panel">
+          <app-request-feedback
+            [message]="result.error"
+            [canRetry]="true"
+            (retry)="refresh.next()"
+          />
+        </div>
+      }
+      @case ('ready') {
+        @if (result.value.data.length) {
+          @let placeState = locations();
+          @let moneyState = currencies();
+          <div class="listing-grid">
+            @for (listing of result.value.data; track listing.id) {
+              <app-listing-card
+                [listing]="listing"
+                [types]="typesState.kind === 'ready' ? typesState.value : []"
+                [locations]="placeState.kind === 'ready' ? placeState.value : []"
+                [currencies]="moneyState.kind === 'ready' ? moneyState.value : []"
+              />
+            }
+          </div>
+        } @else {
+          <div class="empty-panel">
+            <i class="pi pi-building text-3xl text-[var(--primary)]" aria-hidden="true"></i>
+            <p class="my-3 font-bold">{{ locale.t('empty') }}</p>
+            <a class="button secondary" routerLink="/map">{{ locale.t('discover') }}</a>
+          </div>
+        }
+      }
+    }
+  </div>
+</section>
+<section class="market-container section">
+  <div class="section-heading">
+    <h2>{{ locale.t('locations') }}</h2>
+    <a class="text-link" routerLink="/map">{{ locale.t('map') }}</a>
+  </div>
+  @let placeState = locations();
+  @switch (placeState.kind) {
+    @case ('loading') {
+      <app-loading-indicator />
+    }
+    @case ('error') {
+      <app-request-feedback [message]="placeState.error" />
+    }
+    @case ('ready') {
+      <div class="place-grid">
+        @for (place of placeState.value.slice(0, 8); track place.id) {
+          <a class="place" routerLink="/listings" [queryParams]="{ 'location_ids[]': place.id }"
+            ><i class="pi pi-map-marker" aria-hidden="true"></i
+            ><bdi>{{ name(place, locale.current()) }}</bdi></a
+          >
+        } @empty {
+          <p class="muted">{{ locale.t('noLocations') }}</p>
+        }
+      </div>
+    }
+  }
+</section>
+<section class="how-section section">
+  <div class="market-container">
+    <h2 class="mb-7">{{ locale.t('how') }}</h2>
+    <div class="how-grid">
+      <div>
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <h3>{{ locale.t('explore') }}</h3>
+        <p class="muted">{{ locale.t('howBrowse') }}</p>
+      </div>
+      <div>
+        <i class="pi pi-list-check" aria-hidden="true"></i>
+        <h3>{{ locale.t('compare') }}</h3>
+        <p class="muted">{{ locale.t('howCompare') }}</p>
+      </div>
+      <div>
+        <i class="pi pi-map" aria-hidden="true"></i>
+        <h3>{{ locale.t('discover') }}</h3>
+        <p class="muted">{{ locale.t('howMap') }}</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="advertise" class="market-container section advertise">
+  <div class="advertise-inner">
+    <div>
+      <h2>{{ locale.t('advertise') }}</h2>
+      <p>{{ locale.t('later') }}</p>
+    </div>
+    <a class="button secondary" routerLink="/auth/login">{{ locale.t('login') }}</a>
+  </div>
+</section>

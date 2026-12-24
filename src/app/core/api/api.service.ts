@@ -5,6 +5,15 @@ import { Country, Envelope, Listing, OrganizationContext, requireSafeIds, User }
 
 const options = { headers: { Accept: 'application/json' }, transferCache: false } as const;
 
+export interface SignupRequest {
+  first_name: string;
+  last_name: string;
+  email: string;
+  password: string;
+  password_confirmation: string;
+  account_type: 'seeker' | 'owner';
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly http = inject(HttpClient);
@@ -15,8 +24,14 @@ export class ApiService {
   login(email: string, password: string) {
     return this.http.post<Envelope<User>>('/api/v1/login', { email, password }, options);
   }
+  register(data: SignupRequest) {
+    return this.http.post<Envelope<User>>('/api/v1/register', data, options);
+  }
   logout() {
     return this.http.post('/api/v1/logout', {}, options);
+  }
+  resendVerification() {
+    return this.http.post('/api/v1/email/verification-notification', {}, options);
   }
   me() {
     return this.http.get<Envelope<User>>('/api/v1/me', options).pipe(

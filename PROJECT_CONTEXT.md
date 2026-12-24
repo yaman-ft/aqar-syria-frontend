@@ -1,4 +1,10 @@
-# Phase 13 project context
+# Marketplace project context
+
+## Phase 14 baseline and live status
+
+The frontend is on `foundation-frontend` at `8e686bca80420178d185d20e5ba6656cb50dca63` plus the Phase 14 working tree. The local backend was located at `C:/laragon/www/aqar-syria-backend-main`, on `foundation-auth-updates` at the reviewed `f3b7247b92b6acc80dbf00b74a15920f36e1ad78`. Its working tree was clean before and after read-only tests.
+
+The [Phase 14 integration notes](docs/backend-api-integration.md) supersede the Phase 13 connectivity observations below. The [design system](docs/design-system.md), [screen inventory](docs/ui-ux-screen-inventory.md) and [frontend architecture](docs/frontend-architecture.md) record the current design assets, responsive review and client SEO scope.
 
 ## Backend baseline
 

@@ -1,0 +1,29 @@
+:root {
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-active: #134e4a;
+  --accent: #14b8a6;
+  --background: #f8fafc;
+  --surface: #fff;
+  --main-text: #0f172a;
+  --secondary-text: #475569;
+  --border: #e2e8f0;
+  --mist: #ecf5f2;
+  --deep: #102d2b;
+  --danger: #a12626;
+  --content: 1280px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --section: clamp(40px, 6vw, 76px);
+  --radius: 14px;
+  --control-radius: 9px;
+  --control-height: 46px;
+  --header-height: 72px;
+  --shadow: 0 12px 32px rgb(15 23 42 / 9%);
+  --focus: 2px solid var(--primary);
+  --header-layer: 20;
+  --motion: 150ms;
+  --font-market: Inter, sans-serif;
+}
+:root[lang='ar'] {
+  --font-market: Tajawal, sans-serif;
+}

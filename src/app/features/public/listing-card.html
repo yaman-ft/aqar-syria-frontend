@@ -1,0 +1,61 @@
+<article>
+  <a class="listing" [routerLink]="['/listings', listing().slug]" [queryParams]="from()">
+    <div class="visual media-fallback">
+      @if (image() && failedImage() !== image()) {
+        <img
+          [src]="image()"
+          width="480"
+          height="360"
+          loading="lazy"
+          decoding="async"
+          [alt]="cover()?.alt_text || ''"
+          (error)="failedImage.set(image() ?? null)"
+        />
+      } @else {
+        <span>{{ locale.t('noImage') }}</span>
+      }
+      <span class="purpose">{{
+        locale.t(listing().purpose === 'rent' ? 'rentTag' : 'saleTag')
+      }}</span>
+      @if (image() && failedImage() !== image()) {
+        <span class="photo-count" [attr.aria-label]="locale.t('photos')">
+          <i class="pi pi-image" aria-hidden="true"></i> {{ listing().media.length }}
+        </span>
+      }
+    </div>
+    <div class="listing-text">
+      @if (price()) {
+        <p class="price">
+          <bdi>{{ price() }}</bdi>
+          @if (currency(); as item) {
+            <bdi class="unit">{{ item.code }}</bdi>
+          }
+          @if (listing().rental_period; as period) {
+            <small>
+              / <bdi>{{ period }}</bdi></small
+            >
+          }
+        </p>
+      }
+      <h3 dir="auto">{{ listing().title }}</h3>
+      @if (locationName(); as location) {
+        <p class="muted text-sm">
+          <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
+        </p>
+      }
+      @if (typeName() || size()) {
+        <p class="spec muted">
+          @if (typeName()) {
+            <bdi>{{ typeName() }}</bdi>
+          }
+          @if (size()) {
+            <span
+              ><i class="pi pi-expand" aria-hidden="true"></i> <bdi>{{ size() }}</bdi>
+              {{ locale.t('m2') }}</span
+            >
+          }
+        </p>
+      }
+    </div>
+  </a>
+</article>

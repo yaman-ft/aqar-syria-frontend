@@ -1,0 +1,126 @@
+<div class="market-container map-page">
+  <nav class="crumbs" [attr.aria-label]="locale.t('breadcrumbs')">
+    <a routerLink="/">{{ locale.t('home') }}</a><span aria-hidden="true">/</span
+    ><span>{{ locale.t('map') }}</span>
+  </nav>
+  <div class="section-heading">
+    <div>
+      <h1>{{ locale.t('mapTitle') }}</h1>
+      <p class="muted mt-2">{{ locale.t('approxText') }}</p>
+    </div>
+    <a class="button secondary" routerLink="/listings" [queryParams]="query()"
+      ><i class="pi pi-list" aria-hidden="true"></i>{{ locale.t('listings') }}</a
+    >
+  </div>
+  <details class="card map-filters">
+    <summary><i class="pi pi-sliders-h" aria-hidden="true"></i> {{ locale.t('advanced') }}</summary>
+    <div class="filter-form"><app-search-form [state]="state()" (apply)="update($event)" /></div>
+  </details>
+  <div class="map-grid">
+    <section class="card map-results" id="map-results" [attr.aria-label]="locale.t('mapList')">
+      <h2>{{ locale.t(group().length ? 'mapGroup' : 'mapList') }}</h2>
+      @let page = result();
+      @if (failed()) {
+        <p role="status">{{ locale.t('mapUnavailable') }}</p>
+      } @else if (invalid(); as message) {
+        <p role="alert">{{ locale.t(message) }}</p>
+      } @else if (page === null || page.kind === 'loading') {
+        <app-loading-indicator />
+      } @else if (page.kind === 'error') {
+        <app-request-feedback [message]="page.error" [canRetry]="true" (retry)="retry.next()" />
+      } @else {
+        <p class="muted count">
+          <bdi>{{ visibleMarkers().length }}</bdi> {{ locale.t('mapResults') }}
+        </p>
+        @if (page.value.meta.truncated) {
+          <p class="limit" role="status">{{ locale.t('mapLimit') }}</p>
+        }
+        @if (group().length) {
+          <button type="button" class="button secondary mb-3" (click)="group.set([])">
+            {{ locale.t('mapList') }}
+          </button>
+        }
+        @if (selected(); as marker) {
+          <div class="preview">
+            @let property = preview();
+            @let labels = catalog();
+            @if (property?.kind === 'ready' && property.value.slug === marker.slug) {
+              <app-listing-card
+                [listing]="property.value"
+                [from]="query()"
+                [types]="labels.kind === 'ready' ? labels.value.types : []"
+                [locations]="labels.kind === 'ready' ? labels.value.locations : []"
+                [currencies]="labels.kind === 'ready' ? labels.value.currencies : []"
+              />
+            } @else {
+              <p>
+                <bdi>{{ markerPrice(marker) }}</bdi>
+              </p>
+              <a
+                class="text-link"
+                [routerLink]="['/listings', marker.slug]"
+                [queryParams]="query()"
+                >{{ locale.t('details') }}</a
+              >
+            }
+          </div>
+        }
+        <ul class="marker-list">
+          @for (marker of visibleMarkers(); track marker.id) {
+            <li>
+              <button
+                type="button"
+                [attr.aria-pressed]="selection() === marker.id"
+                (click)="select(marker.id)"
+              >
+                <i class="pi pi-map-marker" aria-hidden="true"></i>
+                <span
+                  ><strong
+                    ><bdi>{{ markerPrice(marker) }}</bdi></strong
+                  ><small>{{
+                    locale.t(marker.purpose === 'rent' ? 'rentTag' : 'saleTag')
+                  }}</small></span
+                ></button
+              ><a
+                class="text-link"
+                [routerLink]="['/listings', marker.slug]"
+                [queryParams]="query()"
+                >{{ locale.t('details') }}</a
+              >
+            </li>
+          } @empty {
+            <li class="map-empty">{{ locale.t('mapEmpty') }}</li>
+          }
+        </ul>
+      }
+    </section>
+    <div class="map-surface">
+      <div class="map-bar">
+        <label
+          ><input
+            #auto
+            type="checkbox"
+            [checked]="automatic()"
+            (change)="toggleAutomatic(auto.checked)"
+          />{{ locale.t('autoMap') }}</label
+        >
+        <button
+          type="button"
+          class="button"
+          [disabled]="!moved() || failed()"
+          (click)="searchArea()"
+        >
+          <i class="pi pi-search" aria-hidden="true"></i>{{ locale.t('searchMapArea') }}
+        </button>
+      </div>
+      <app-map-canvas
+        [pins]="pins()"
+        [selectedId]="selection()"
+        (viewport)="viewport($event)"
+        (selected)="select($event)"
+        (grouped)="showGroup($event)"
+        (failed)="failed.set(true)"
+      />
+    </div>
+  </div>
+</div>

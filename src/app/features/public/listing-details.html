@@ -1,0 +1,147 @@
+<div class="market-container section detail">
+  <nav class="crumbs" [attr.aria-label]="locale.t('breadcrumbs')">
+    <a routerLink="/">{{ locale.t('home') }}</a><span aria-hidden="true">/</span
+    ><a routerLink="/listings" [queryParams]="query()">{{ locale.t('listings') }}</a
+    ><span aria-hidden="true">/</span><span>{{ locale.t('details') }}</span>
+  </nav>
+  @if (listing(); as item) {
+    <header class="detail-title">
+      <p class="eyebrow">
+        {{ locale.t(item.purpose === 'rent' ? 'rentTag' : 'saleTag') }}
+        @if (type()) {
+          · <bdi>{{ type() }}</bdi>
+        }
+      </p>
+      <h1 dir="auto">{{ item.title }}</h1>
+      @if (place(); as location) {
+        <p class="muted">
+          <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
+        </p>
+      }
+    </header>
+    <div class="detail-grid">
+      <div>
+        <app-listing-gallery [media]="item.media ?? []" [slug]="item.slug" [title]="item.title" />
+        <section class="card mt-5">
+          <h2>{{ locale.t('details') }}</h2>
+          <dl class="facts">
+            <div>
+              <dt>{{ locale.t('purpose') }}</dt>
+              <dd>{{ locale.t(item.purpose === 'rent' ? 'rentTag' : 'saleTag') }}</dd>
+            </div>
+            @if (type()) {
+              <div>
+                <dt>{{ locale.t('type') }}</dt>
+                <dd>
+                  <bdi>{{ type() }}</bdi>
+                </dd>
+              </div>
+            }
+            @if (item.total_area !== null) {
+              <div>
+                <dt>{{ locale.t('area') }}</dt>
+                <dd>
+                  <bdi>{{ format(item.total_area, locale.current()) }}</bdi> {{ locale.t('m2') }}
+                </dd>
+              </div>
+            }
+            @if (item.rental_period) {
+              <div>
+                <dt>{{ locale.t('period') }}</dt>
+                <dd>
+                  <bdi>{{ item.rental_period }}</bdi>
+                </dd>
+              </div>
+            }
+            @if (published(); as date) {
+              <div>
+                <dt>{{ locale.t('published') }}</dt>
+                <dd>
+                  <bdi>{{ date }}</bdi>
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+        @if (
+          item.public_latitude !== undefined &&
+          item.public_longitude !== undefined &&
+          item.location_id
+        ) {
+          <section class="card mt-5">
+            <h2>{{ locale.t('approx') }}</h2>
+            <p class="muted my-2">{{ locale.t('approxText') }}</p>
+            <a
+              class="button secondary"
+              routerLink="/map"
+              [queryParams]="{ 'location_ids[]': item.location_id }"
+              ><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('map') }}</a
+            >
+          </section>
+        }
+      </div>
+      <aside class="card summary">
+        <p class="price">
+          <bdi>{{ format(item.price, locale.current()) }}</bdi>
+          @if (currency(); as money) {
+            <bdi class="unit">{{ money.code }}</bdi>
+          }
+        </p>
+        @if (item.is_negotiable) {
+          <p class="muted">{{ locale.t('negotiable') }}</p>
+        }
+        <div class="future">
+          <h2>{{ locale.t('contact') }}</h2>
+          <p class="muted">{{ locale.t('later') }}</p>
+          <details>
+            <summary>{{ locale.t('save') }} · {{ locale.t('report') }}</summary>
+            <p class="muted">{{ locale.t('later') }}</p>
+          </details>
+        </div>
+      </aside>
+    </div>
+    @if (related().length) {
+      @let labels = catalog();
+      <section class="mt-12">
+        <h2 class="mb-5">{{ locale.t('related') }}</h2>
+        <div class="listing-grid">
+          @for (similar of related(); track similar.id) {
+            <app-listing-card
+              [listing]="similar"
+              [from]="query()"
+              [types]="labels.kind === 'ready' ? labels.value.types : []"
+              [locations]="labels.kind === 'ready' ? labels.value.locations : []"
+              [currencies]="labels.kind === 'ready' ? labels.value.currencies : []"
+            />
+          }
+        </div>
+      </section>
+    }
+  } @else {
+    @let result = detail();
+    <h1 class="mb-5">{{ locale.t('details') }}</h1>
+    <div class="empty-panel">
+      @switch (result.kind) {
+        @case ('loading') {
+          <app-loading-indicator />
+        }
+        @case ('ready') {
+          <app-loading-indicator />
+        }
+        @case ('missing') {
+          <p>{{ locale.t('notFound') }}</p>
+          <a class="button secondary mt-4" routerLink="/listings" [queryParams]="query()">{{
+            locale.t('browse')
+          }}</a>
+        }
+        @case ('error') {
+          <app-request-feedback
+            [message]="result.error"
+            [canRetry]="true"
+            (retry)="refresh.next()"
+          />
+        }
+      }
+    </div>
+  }
+</div>

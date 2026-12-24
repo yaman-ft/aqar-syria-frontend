@@ -23,6 +23,36 @@
               {
                 "glob": "**/*",
                 "input": "public"
+              },
+              {
+                "glob": "leaflet.css",
+                "input": "node_modules/leaflet/dist",
+                "output": "map-assets"
+              },
+              {
+                "glob": "*.png",
+                "input": "node_modules/leaflet/dist/images",
+                "output": "map-assets/images"
+              },
+              {
+                "glob": "primeicons.woff2",
+                "input": "node_modules/primeicons/fonts",
+                "output": "fonts"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/primeicons",
+                "output": "licenses/primeicons"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource/tajawal",
+                "output": "licenses/tajawal"
+              },
+              {
+                "glob": "LICENSE",
+                "input": "node_modules/@fontsource/inter",
+                "output": "licenses/inter"
               }
             ],
             "styles": ["src/styles.css"]

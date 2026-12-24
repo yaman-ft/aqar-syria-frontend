@@ -1,0 +1,136 @@
+<div class="market-container section results">
+  <nav class="crumbs" [attr.aria-label]="locale.t('breadcrumbs')">
+    <a routerLink="/">{{ locale.t('home') }}</a><span aria-hidden="true">/</span
+    ><span>{{ locale.t('listings') }}</span>
+  </nav>
+  <div class="section-heading">
+    <div>
+      <h1>{{ locale.t('listings') }}</h1>
+      <p class="muted mt-2">{{ locale.t('offers') }}</p>
+    </div>
+    <a class="button secondary" routerLink="/map" [queryParams]="mapQuery()"
+      ><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('map') }}</a
+    >
+  </div>
+  <div class="search-layout">
+    <aside class="card filters">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <h2>{{ locale.t('advanced') }}</h2>
+        <a class="text-link text-sm" routerLink="/listings">{{ locale.t('reset') }}</a>
+      </div>
+      <app-search-form [state]="state()" (apply)="update($event)" />
+    </aside>
+    <section class="search-results" [attr.aria-label]="locale.t('listings')">
+      <div class="results-bar">
+        <button class="button secondary drawer-toggle" type="button" (click)="open(drawer)">
+          <i class="pi pi-sliders-h" aria-hidden="true"></i>{{ locale.t('advanced') }}
+          @if (chips().length) {
+            ({{ chips().length }})
+          }
+        </button>
+        <label class="field sort"
+          >{{ locale.t('sort') }}
+          <select #ordering [value]="state().sort" (change)="sort(ordering.value)">
+            @for (option of sortOptions; track option) {
+              <option [value]="option">{{ locale.t(option) }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      @if (chips().length) {
+        <div class="chips">
+          @for (chip of chips(); track chip.key) {
+            <button
+              type="button"
+              class="chip"
+              [attr.aria-label]="locale.t('remove') + ' ' + chip.text"
+              (click)="remove(chip.key)"
+            >
+              {{ chip.text }} · <bdi>{{ chip.label }}</bdi><i
+                class="pi pi-times"
+                aria-hidden="true"
+              ></i>
+            </button>
+          }
+          <a class="text-link reset" routerLink="/listings">{{ locale.t('reset') }}</a>
+        </div>
+      }
+      @if (invalid(); as message) {
+        <p class="empty-panel" role="alert">{{ locale.t(message) }}</p>
+      } @else {
+        @let response = result();
+        @let labels = catalog();
+        @if (response === null || response.kind === 'loading') {
+          <app-loading-indicator class="empty-panel" />
+        } @else if (response.kind === 'error') {
+          <div class="empty-panel">
+            <app-request-feedback
+              [message]="response.error"
+              [canRetry]="true"
+              (retry)="refresh.next()"
+            />
+          </div>
+        } @else {
+          @if (response.value.data.length) {
+            <div class="listing-grid">
+              @for (listing of response.value.data; track listing.id) {
+                <app-listing-card
+                  [listing]="listing"
+                  [from]="query()"
+                  [types]="labels.kind === 'ready' ? labels.value.types : []"
+                  [locations]="labels.kind === 'ready' ? labels.value.locations : []"
+                  [currencies]="labels.kind === 'ready' ? labels.value.currencies : []"
+                />
+              }
+            </div>
+          } @else {
+            <div class="empty-panel">
+              <i class="pi pi-search text-3xl text-[var(--primary)]" aria-hidden="true"></i>
+              <p class="mt-3">{{ locale.t('empty') }}</p>
+              @if (chips().length) {
+                <a class="text-link inline-block mt-3" routerLink="/listings">{{
+                  locale.t('reset')
+                }}</a>
+              }
+            </div>
+          }
+          @if (response.value.links.prev || response.value.links.next) {
+            <nav class="pagination" [attr.aria-label]="locale.t('pagination')">
+              <button
+                class="button secondary"
+                type="button"
+                [disabled]="!response.value.links.prev || state().page <= 1"
+                (click)="navigatePage(-1)"
+              >
+                {{ locale.t('prev') }}
+              </button>
+              <span>{{ locale.t('page') }} {{ response.value.meta.current_page }}</span>
+              <button
+                class="button secondary"
+                type="button"
+                [disabled]="!response.value.links.next || state().page >= 10000"
+                (click)="navigatePage(1)"
+              >
+                {{ locale.t('next') }}
+              </button>
+            </nav>
+          }
+        }
+      }
+    </section>
+  </div>
+</div>
+<dialog #drawer class="filter-drawer" aria-labelledby="filter-title" (close)="mobile.set(false)">
+  <div class="flex items-center justify-between gap-3 mb-4">
+    <h2 id="filter-title">{{ locale.t('advanced') }}</h2>
+    <button class="button secondary" type="button" (click)="drawer.close()">
+      {{ locale.t('close') }}
+    </button>
+  </div>
+  @if (mobile()) {
+    <app-search-form [state]="state()" (apply)="update($event, drawer)" />
+  }
+  <a class="text-link inline-flex mt-4" routerLink="/listings" (click)="drawer.close()">{{
+    locale.t('reset')
+  }}</a>
+</dialog>

@@ -1,0 +1,50 @@
+<link rel="stylesheet" href="/map-assets/leaflet.css" />
+<section class="canvas-wrap" [attr.aria-label]="locale.t('map')">
+  <div #canvas class="map-canvas" dir="ltr"></div>
+  @if (unavailable() || noTiles()) {
+    <p class="map-notice" role="status">
+      {{ locale.t(unavailable() ? 'mapUnavailable' : 'tilesUnavailable') }}
+    </p>
+  }
+  @if (ready()) {
+    <div class="tools">
+      <button
+        type="button"
+        class="button secondary"
+        [title]="locale.t('zoomIn')"
+        [attr.aria-label]="locale.t('zoomIn')"
+        (click)="zoom(1)"
+      >
+        <i class="pi pi-plus" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        [title]="locale.t('zoomOut')"
+        [attr.aria-label]="locale.t('zoomOut')"
+        (click)="zoom(-1)"
+      >
+        <i class="pi pi-minus" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        [title]="locale.t('resetMap')"
+        [attr.aria-label]="locale.t('resetMap')"
+        (click)="reset()"
+      >
+        <i class="pi pi-home" aria-hidden="true"></i>
+      </button>
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="!pins().length"
+        [title]="locale.t('fitResults')"
+        [attr.aria-label]="locale.t('fitResults')"
+        (click)="fit()"
+      >
+        <i class="pi pi-expand" aria-hidden="true"></i>
+      </button>
+    </div>
+  }
+</section>

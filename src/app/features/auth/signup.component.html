@@ -1,0 +1,91 @@
+<section class="market-container signup-shell">
+
+  <div class="market-container signup-shell">
+    <header class="signup-intro">
+      <h1>{{ locale.t('signup') }}</h1>
+      <p class="muted mt-2">{{ locale.t('signupIntro') }}</p>
+    </header>
+    <div class="card signup-card">
+      <form class="signup-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+        <div class="names">
+          <label class="field"
+            >{{ locale.t('firstName')
+            }}<input
+              formControlName="first_name"
+              autocomplete="given-name"
+              maxlength="100"
+              required
+              [attr.aria-invalid]="invalid('first_name')"
+          /></label>
+          <label class="field"
+            >{{ locale.t('lastName')
+            }}<input
+              formControlName="last_name"
+              autocomplete="family-name"
+              maxlength="100"
+              required
+              [attr.aria-invalid]="invalid('last_name')"
+          /></label>
+        </div>
+        <label class="field"
+          >{{ locale.t('email')
+          }}<input
+            type="email"
+            dir="ltr"
+            formControlName="email"
+            autocomplete="email"
+            maxlength="255"
+            required
+            [attr.aria-invalid]="invalid('email')"
+        /></label>
+        <label class="field"
+          >{{ locale.t('password')
+          }}<input
+            type="password"
+            dir="ltr"
+            formControlName="password"
+            autocomplete="new-password"
+            minlength="8"
+            required
+            aria-describedby="signup-password-hint"
+            [attr.aria-invalid]="invalid('password')"
+          /><small class="muted" id="signup-password-hint">{{
+            locale.t('passwordLength')
+          }}</small></label
+        >
+        <label class="field"
+          >{{ locale.t('confirmPassword')
+          }}<input
+            type="password"
+            dir="ltr"
+            formControlName="password_confirmation"
+            autocomplete="new-password"
+            required
+            [attr.aria-invalid]="invalid('password_confirmation') || mismatch()"
+        /></label>
+        <fieldset>
+          <legend>{{ locale.t('accountType') }}</legend>
+          <div class="names roles">
+            <label
+              ><input type="radio" formControlName="account_type" value="seeker" />{{
+                locale.t('seekerType')
+              }}</label
+            >
+            <label
+              ><input type="radio" formControlName="account_type" value="owner" />{{
+                locale.t('ownerType')
+              }}</label
+            >
+          </div>
+        </fieldset>
+        <button type="submit" class="button" [disabled]="pending()">
+          {{ locale.t(pending() ? 'loading' : 'signup') }}
+        </button>
+      </form>
+      <p class="mt-5">
+        {{ locale.t('alreadyMember') }}
+        <a class="text-link" routerLink="/auth/login">{{ locale.t('login') }}</a>
+      </p>
+    </div>
+  </div>
+</section>

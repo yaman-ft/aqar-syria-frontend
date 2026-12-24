@@ -1,0 +1,71 @@
+.detail-title {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-end: 1.2rem;
+  border-inline-start: 4px solid var(--primary);
+  padding-inline-start: 0.9rem;
+}
+.detail h1 {
+  font-size: clamp(2rem, 4vw, 3.55rem);
+  overflow-wrap: anywhere;
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  align-items: start;
+  gap: clamp(16px, 3vw, 30px);
+}
+.detail-grid > div {
+  min-width: 0;
+}
+.summary {
+  position: sticky;
+  inset-block-start: calc(var(--header-height) + 1rem);
+  box-shadow: var(--shadow);
+}
+.price {
+  color: var(--primary-hover);
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.unit {
+  font-size: 1rem;
+}
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem 2rem;
+  margin-block-start: 1rem;
+}
+.facts dt {
+  color: var(--secondary-text);
+  font-size: 0.88rem;
+}
+.facts dd {
+  font-weight: 700;
+}
+.future {
+  margin-block-start: 1rem;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1rem;
+}
+.future h2 {
+  font-size: 1.15rem;
+}
+.future summary {
+  min-height: 44px;
+  padding-block: 0.6rem;
+  cursor: pointer;
+  color: var(--primary-hover);
+}
+@media (max-width: 780px) {
+  .detail-grid {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .summary {
+    position: static;
+  }
+}

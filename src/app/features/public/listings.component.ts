@@ -1,62 +1,134 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { apiError } from '../../core/api/api-error';
-import { ApiService } from '../../core/api/api.service';
-import { Listing } from '../../core/api/models';
+import { Component, computed, effect, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
+import { combineLatest, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { Locale } from '../../core/locale';
-import { ApiFeedbackComponent } from '../../shared/api-feedback.component';
+import { LoadingIndicator } from '../../shared/loading-indicator';
+import { RequestFeedback } from '../../shared/request-feedback';
+import { Seo } from '../../core/seo';
+import { ListingCard } from './listing-card';
+import { MarketApi } from './market-api';
+import { catalogName } from './market.models';
+import { readState } from './read-state';
+import { SearchForm } from './search-form';
+import { readSearch, searchError, searchQuery, SearchState, sortOptions } from './search-state';
+
+const chipKeys = {
+  purpose: 'purpose',
+  keyword: 'keyword',
+  property_type_id: 'type',
+  country_id: 'country',
+  location_ids: 'location',
+  currency_id: 'currency',
+  min_price: 'minPrice',
+  max_price: 'maxPrice',
+  min_area: 'minArea',
+  max_area: 'maxArea',
+  rental_period: 'period',
+  amenity_ids: 'amenities',
+  attributes: 'attributes',
+} as const;
 
 @Component({
-  imports: [ApiFeedbackComponent],
-  template: `
-    <section class="container py-12">
-      <h1 class="mb-6 text-3xl font-bold">{{ locale.t('listings') }}</h1>
-      @if (loading()) {
-        <p role="status">{{ locale.t('loading') }}</p>
-      } @else if (error(); as message) {
-        <app-api-feedback [message]="message" />
-        <button class="button" type="button" (click)="load()">{{ locale.t('retry') }}</button>
-      } @else {
-        <ul class="grid gap-4 sm:grid-cols-2">
-          @for (listing of listings(); track listing.id) {
-            <li class="card">
-              <h2 dir="auto" class="font-bold">{{ listing.title }}</h2>
-            </li>
-          } @empty {
-            <li>{{ locale.t('empty') }}</li>
-          }
-        </ul>
-      }
-    </section>
-  `,
+  imports: [RouterLink, SearchForm, ListingCard, RequestFeedback, LoadingIndicator],
+  templateUrl: './listings.component.html',
+  styleUrl: './listings.component.css',
 })
-export class ListingsComponent implements OnInit {
+export class ListingsComponent {
   protected readonly locale = inject(Locale);
-  private readonly api = inject(ApiService);
-  private readonly destroy = inject(DestroyRef);
-  protected readonly listings = signal<readonly Listing[]>([]);
-  protected readonly loading = signal(true);
-  protected readonly error = signal<ReturnType<typeof apiError> | null>(null);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly api = inject(MarketApi);
+  private readonly seo = inject(Seo);
+  protected readonly state = toSignal(this.route.queryParamMap.pipe(map(readSearch)), {
+    requireSync: true,
+  });
+  protected readonly query = computed(() => searchQuery(this.state()));
+  protected readonly mapQuery = computed(() => searchQuery(this.state(), 'map'));
+  protected readonly invalid = computed(() => searchError(this.state()));
+  protected readonly sortOptions = sortOptions;
+  protected readonly chips = computed(() => {
+    const current = this.state();
+    const catalog = this.catalog();
+    const language = this.locale.current();
+    return (Object.keys(chipKeys) as (keyof typeof chipKeys)[]).flatMap((key) => {
+      const value = current[key];
+      if (!value || (Array.isArray(value) && !value.length)) return [];
+      let label: string | number = Array.isArray(value) ? value.length : value;
+      if (key === 'purpose') label = this.locale.t(current.purpose === 'rent' ? 'rent' : 'sale');
+      if (key === 'property_type_id' && catalog.kind === 'ready')
+        label =
+          catalogName(
+            catalog.value.types.find((type) => String(type.id) === value),
+            language,
+          ) ?? label;
+      if (key === 'currency_id' && catalog.kind === 'ready')
+        label =
+          catalog.value.currencies.find((currency) => String(currency.id) === value)?.code ?? label;
+      if (key === 'location_ids' && catalog.kind === 'ready')
+        label =
+          current.location_ids
+            .map((id) =>
+              catalogName(
+                catalog.value.locations.find((location) => location.id === id),
+                language,
+              ),
+            )
+            .filter(Boolean)
+            .join('، ') || label;
+      return [{ key, text: this.locale.t(chipKeys[key]), label }];
+    });
+  });
+  protected readonly catalog = toSignal(readState(this.api.displayCatalog), { requireSync: true });
+  protected readonly mobile = signal(false);
+  protected readonly refresh = new Subject<void>();
+  protected readonly result = toSignal(
+    combineLatest([
+      toObservable(this.state).pipe(
+        distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+      ),
+      this.refresh.pipe(startWith(undefined)),
+    ]).pipe(
+      switchMap(([state]) =>
+        searchError(state) ? of(null) : readState(this.api.listings(searchQuery(state, 'list'))),
+      ),
+    ),
+    { initialValue: null },
+  );
 
-  ngOnInit() {
-    this.load();
+  constructor() {
+    effect(() =>
+      this.seo.set({
+        title: this.locale.t('listings'),
+        description: this.locale.t('offers'),
+        path: '/listings',
+        index: Object.keys(this.query()).length === 0 && this.result()?.kind === 'ready',
+      }),
+    );
   }
-
-  protected load() {
-    this.loading.set(true);
-    this.error.set(null);
-    this.api
-      .listings()
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe({
-        next: (listings) => {
-          this.listings.set(listings);
-          this.loading.set(false);
-        },
-        error: (error) => {
-          this.error.set(apiError(error));
-          this.loading.set(false);
-        },
-      });
+  protected update(state: SearchState, dialog?: HTMLDialogElement) {
+    dialog?.close();
+    void this.router.navigate(['/listings'], { queryParams: searchQuery(state) });
+  }
+  protected sort(value: string) {
+    const sort = sortOptions.find((item) => item === value);
+    if (sort) this.update({ ...this.state(), sort, page: 1 });
+  }
+  protected remove(key: keyof typeof chipKeys) {
+    const query = searchQuery(this.state());
+    const parameter = key === 'location_ids' || key === 'amenity_ids' ? key + '[]' : key;
+    delete query[parameter];
+    delete query['page'];
+    if (key === 'property_type_id') delete query['attributes'];
+    if (key === 'purpose') delete query['rental_period'];
+    this.update(readSearch(convertToParamMap(query)));
+  }
+  protected open(dialog: HTMLDialogElement) {
+    this.mobile.set(true);
+    dialog.showModal();
+  }
+  protected navigatePage(delta: number) {
+    const page = this.state().page + delta;
+    if (page >= 1 && page <= 10000) this.update({ ...this.state(), page });
   }
 }

@@ -1,0 +1,68 @@
+.gallery-main {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  border-radius: var(--radius);
+  overflow: clip;
+  touch-action: pan-y;
+}
+.gallery-main img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.enlarge {
+  position: absolute;
+  inset-block-end: 1rem;
+  inset-inline-end: 1rem;
+}
+.gallery-control {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block: 0.75rem;
+}
+.thumbs {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding: 4px;
+}
+.thumbs button {
+  width: 88px;
+  height: 62px;
+  flex: 0 0 88px;
+  border: 2px solid transparent;
+  overflow: clip;
+  border-radius: 6px;
+  background: var(--mist);
+}
+.thumbs button[aria-pressed='true'] {
+  border-color: var(--primary);
+}
+.thumbs img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gallery-dialog {
+  margin: auto;
+  width: min(94vw, 1000px);
+  max-height: 92dvh;
+  padding: 1rem;
+  color: var(--main-text);
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+.gallery-dialog::backdrop {
+  background: rgb(15 23 42 / 72%);
+}
+.gallery-dialog h2 {
+  font-size: 1.3rem;
+}
+.gallery-dialog img {
+  width: 100%;
+  height: min(58dvh, 590px);
+  object-fit: contain;
+  background: var(--deep);
+}

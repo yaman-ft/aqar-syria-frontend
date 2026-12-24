@@ -1,13 +1,12 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink, RouterOutlet } from '@angular/router';
-import { Locale } from './core/locale';
+import { Router, RouterOutlet } from '@angular/router';
+import { ToastViewport } from './shared/toast-viewport';
 
 @Component({
-  imports: [RouterLink, RouterOutlet],
   selector: 'app-root',
-  styleUrl: './app.css',
+  imports: [RouterOutlet, ToastViewport],
   templateUrl: './app.html',
 })
 export class App {
-  protected readonly locale = inject(Locale);
+  protected readonly navigation = inject(Router).currentNavigation;
 }

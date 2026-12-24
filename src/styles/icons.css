@@ -1,0 +1,71 @@
+/* Glyph mappings from PrimeIcons 7.0.0 (MIT), for the icons used in the marketplace. */
+@font-face {
+  font-family: primeicons;
+  font-display: block;
+  src: url('/fonts/primeicons.woff2') format('woff2');
+}
+.pi {
+  font: normal 1em / 1 primeicons;
+  display: inline-block;
+  -webkit-font-smoothing: antialiased;
+}
+.pi-expand::before {
+  content: '\ea0a';
+}
+.pi-list-check::before {
+  content: '\ea24';
+}
+.pi-arrow-up-right::before {
+  content: '\e9d4';
+}
+.pi-building::before {
+  content: '\e9cf';
+}
+.pi-map::before {
+  content: '\e9c2';
+}
+.pi-sliders-h::before {
+  content: '\e992';
+}
+.pi-image::before {
+  content: '\e972';
+}
+.pi-map-marker::before {
+  content: '\e968';
+}
+.pi-list::before {
+  content: '\e967';
+}
+.pi-globe::before {
+  content: '\e94f';
+}
+.pi-search::before {
+  content: '\e908';
+}
+.pi-times::before {
+  content: '\e90b';
+}
+.pi-plus::before {
+  content: '\e90d';
+}
+.pi-minus::before {
+  content: '\e90f';
+}
+.pi-th-large::before {
+  content: '\e918';
+}
+.pi-bars::before {
+  content: '\e91d';
+}
+.pi-home::before {
+  content: '\e925';
+}
+.pi-check::before {
+  content: '\e909';
+}
+.pi-info-circle::before {
+  content: '\e924';
+}
+.pi-exclamation-circle::before {
+  content: '\e989';
+}

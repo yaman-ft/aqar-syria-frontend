@@ -1,0 +1,83 @@
+:host {
+  display: block;
+  min-width: 0;
+  height: 100%;
+}
+article,
+.listing {
+  height: 100%;
+}
+.listing {
+  display: block;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  overflow: clip;
+  transition:
+    box-shadow var(--motion),
+    border-color var(--motion);
+}
+.listing:hover {
+  box-shadow: var(--shadow);
+  border-color: #beded6;
+}
+.visual {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.visual img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.purpose {
+  position: absolute;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  background: var(--surface);
+  color: var(--primary-active);
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  font-size: 0.83rem;
+  font-weight: 700;
+}
+.photo-count {
+  position: absolute;
+  inset-block-end: 0.65rem;
+  inset-inline-end: 0.65rem;
+  background: rgb(8 28 27 / 84%);
+  color: white;
+  padding: 0.22rem 0.5rem;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+}
+.listing-text {
+  display: grid;
+  gap: 0.55rem;
+  padding: 1rem;
+}
+.price {
+  color: var(--primary-hover);
+  font-size: 1.26rem;
+  font-weight: 800;
+}
+.unit,
+.price small {
+  font-size: 0.85rem;
+}
+h3 {
+  overflow-wrap: anywhere;
+  font-size: 1.1rem;
+}
+.spec {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 0.65rem;
+  font-size: 0.86rem;
+}

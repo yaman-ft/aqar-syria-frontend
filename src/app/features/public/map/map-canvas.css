@@ -1,0 +1,41 @@
+.canvas-wrap {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: var(--mist);
+}
+.map-canvas {
+  height: clamp(390px, 65vh, 680px);
+  background: #e8f1ef;
+}
+.tools {
+  position: absolute;
+  z-index: 610;
+  inset-block-start: 0.8rem;
+  inset-inline-end: 0.8rem;
+  display: grid;
+  gap: 0.32rem;
+}
+.tools button {
+  width: 44px;
+  padding: 0;
+  box-shadow: 0 3px 12px rgb(15 23 42 / 10%);
+}
+.map-notice {
+  position: absolute;
+  z-index: 600;
+  inset-block-end: 1.75rem;
+  inset-inline-start: 0.6rem;
+  max-width: 80%;
+  background: white;
+  border-radius: 8px;
+  padding: 0.5rem 0.7rem;
+}
+@media (max-width: 750px) {
+  .map-canvas {
+    height: 54vh;
+    min-height: 320px;
+  }
+}

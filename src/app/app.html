@@ -1,16 +1,5 @@
-<header class="site-header">
-  <a class="brand" routerLink="/">{{ locale.t('brand') }}</a>
-  <nav [attr.aria-label]="locale.t('navigation')">
-    <a routerLink="/listings">{{ locale.t('listings') }}</a>
-    <a routerLink="/dashboard">{{ locale.t('dashboard') }}</a>
-    <button class="language-switch" type="button" (click)="locale.toggle()">
-      @if (locale.current() === 'ar') {
-        <span lang="en">English</span>
-      } @else {
-        <span lang="ar">العربية</span>
-      }
-    </button>
-  </nav>
-</header>
-<main class="page-shell"><router-outlet /></main>
-<footer class="site-footer">{{ locale.t('brand') }}</footer>
+@if (navigation()) {
+  <div class="route-progress" aria-hidden="true"></div>
+}
+<router-outlet />
+<app-toast-viewport />

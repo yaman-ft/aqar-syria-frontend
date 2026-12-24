@@ -1,0 +1,230 @@
+<form [formGroup]="base" (ngSubmit)="submit()" [class.compact]="compact()">
+  @if (compact()) {
+    <fieldset class="purpose-tabs">
+      <legend class="sr-only">{{ locale.t('purpose') }}</legend>
+      <label
+        ><input
+          type="radio"
+          formControlName="purpose"
+          value=""
+          (change)="updatePurpose()"
+        /><span>{{ locale.t('any') }}</span></label
+      >
+      <label
+        ><input
+          type="radio"
+          formControlName="purpose"
+          value="sale"
+          (change)="updatePurpose()"
+        /><span>{{ locale.t('sale') }}</span></label
+      >
+      <label
+        ><input
+          type="radio"
+          formControlName="purpose"
+          value="rent"
+          (change)="updatePurpose()"
+        /><span>{{ locale.t('rent') }}</span></label
+      >
+    </fieldset>
+  }
+  <label class="field keyword">
+    {{ locale.t('keyword') }}
+    <input
+      type="search"
+      formControlName="keyword"
+      maxlength="100"
+      [placeholder]="locale.t('searchPlaceholder')"
+    />
+  </label>
+  @if (!compact()) {
+    <label class="field"
+      >{{ locale.t('purpose') }}
+      <select formControlName="purpose" (change)="updatePurpose()">
+        <option value="">{{ locale.t('any') }}</option>
+        <option value="sale">{{ locale.t('sale') }}</option>
+        <option value="rent">{{ locale.t('rent') }}</option>
+      </select>
+    </label>
+    <label class="field"
+      >{{ locale.t('country') }}
+      <select formControlName="country_id" (change)="updateCountry()">
+        <option value="">{{ locale.t('any') }}</option>
+        @for (country of countries(); track country.id) {
+          <option [value]="country.id">{{ name(country, locale.current()) }}</option>
+        }
+      </select>
+    </label>
+  }
+  @if (compact()) {
+    <label class="field"
+      >{{ locale.t('location') }}
+      <select
+        #locationChoice
+        [value]="base.controls.location_ids.value[0] ?? ''"
+        (change)="
+          base.controls.location_ids.setValue(locationChoice.value ? [locationChoice.value] : [])
+        "
+      >
+        <option value="">{{ locale.t('any') }}</option>
+        @for (item of hierarchy(); track item.location.id) {
+          <option [value]="item.location.id">
+            {{ '— '.repeat(item.depth) }}{{ name(item.location, locale.current()) }}
+          </option>
+        }
+      </select>
+    </label>
+  } @else {
+    <label class="field"
+      >{{ locale.t('location') }}
+      <select multiple size="4" formControlName="location_ids">
+        @for (item of hierarchy(); track item.location.id) {
+          @if (
+            !base.controls.country_id.value ||
+            base.controls.country_id.value === '' + item.location.country_id
+          ) {
+            <option [value]="item.location.id">
+              {{ '— '.repeat(item.depth) }}{{ name(item.location, locale.current()) }}
+            </option>
+          }
+        }
+      </select>
+    </label>
+  }
+  <label class="field"
+    >{{ locale.t('type') }}
+    <select formControlName="property_type_id" (change)="updateType()">
+      <option value="">{{ locale.t('any') }}</option>
+      @for (type of types(); track type.id) {
+        <option [value]="type.id">{{ name(type, locale.current()) }}</option>
+      }
+    </select>
+  </label>
+  <label class="field"
+    >{{ locale.t('currency') }}
+    <select formControlName="currency_id">
+      <option value="">{{ locale.t('any') }}</option>
+      @for (currency of currencies(); track currency.id) {
+        <option [value]="currency.id">
+          {{ currency.code }} · {{ name(currency, locale.current()) }}
+        </option>
+      }
+    </select>
+  </label>
+  <label class="field"
+    >{{ locale.t('minPrice')
+    }}<input inputmode="decimal" formControlName="min_price" maxlength="15"
+  /></label>
+  <label class="field"
+    >{{ locale.t('maxPrice')
+    }}<input inputmode="decimal" formControlName="max_price" maxlength="15"
+  /></label>
+  @if (base.controls.purpose.value === 'rent') {
+    <label class="field period"
+      >{{ locale.t('period') }}<input formControlName="rental_period" maxlength="50"
+    /></label>
+  }
+  @if (!compact()) {
+    <label class="field"
+      >{{ locale.t('minArea')
+      }}<input inputmode="decimal" formControlName="min_area" maxlength="15"
+    /></label>
+    <label class="field"
+      >{{ locale.t('maxArea')
+      }}<input inputmode="decimal" formControlName="max_area" maxlength="15"
+    /></label>
+    @if (amenities().length) {
+      <label class="field"
+        >{{ locale.t('amenities') }}
+        <select multiple size="4" formControlName="amenity_ids">
+          @for (amenity of amenities(); track amenity.id) {
+            <option [value]="amenity.id">{{ name(amenity, locale.current()) }}</option>
+          }
+        </select>
+      </label>
+    }
+    @if (definitions().length) {
+      <fieldset>
+        <legend>{{ locale.t('attributes') }}</legend>
+        @for (item of definitions(); track item.id; let i = $index) {
+          @if (attributes.at(i); as row) {
+            <fieldset class="attribute">
+              <legend>
+                {{ name(item, locale.current()) }}
+                @if (item.unit) {
+                  ({{ item.unit }})
+                }
+              </legend>
+              @if (operatorsFor(item).length > 1) {
+                <label class="field"
+                  >{{ locale.t('comparison')
+                  }}<select [formControl]="row.controls.operator">
+                    @for (operator of operatorsFor(item); track operator) {
+                      <option [value]="operator">{{ locale.t(operators[operator]) }}</option>
+                    }
+                  </select></label
+                >
+              }
+              @if (row.controls.operator.value === 'in') {
+                <label class="field"
+                  >{{ locale.t('matches')
+                  }}<select multiple size="3" [formControl]="row.controls.optionIds">
+                    @for (option of item.options; track option.id) {
+                      <option [value]="option.id">{{ name(option, locale.current()) }}</option>
+                    }
+                  </select></label
+                >
+              } @else if (item.data_type === 'single_select' || item.data_type === 'boolean') {
+                <label class="field"
+                  >{{ locale.t('value')
+                  }}<select [formControl]="row.controls.value">
+                    <option value="">{{ locale.t('any') }}</option>
+                    @if (item.data_type === 'boolean') {
+                      <option value="true">{{ locale.t('selectYes') }}</option>
+                      <option value="false">{{ locale.t('selectNo') }}</option>
+                    } @else {
+                      @for (option of item.options; track option.id) {
+                        <option [value]="option.id">{{ name(option, locale.current()) }}</option>
+                      }
+                    }
+                  </select></label
+                >
+              } @else {
+                <label class="field"
+                  >{{ locale.t(row.controls.operator.value === 'between' ? 'minValue' : 'value') }}
+                  <input
+                    [type]="item.data_type === 'date' ? 'date' : 'text'"
+                    [inputMode]="
+                      item.data_type === 'decimal' || item.data_type === 'integer'
+                        ? 'decimal'
+                        : 'text'
+                    "
+                    [formControl]="row.controls.value"
+                    maxlength="4000"
+                  />
+                </label>
+                @if (row.controls.operator.value === 'between') {
+                  <label class="field"
+                    >{{ locale.t('maxValue')
+                    }}<input
+                      [type]="item.data_type === 'date' ? 'date' : 'text'"
+                      [formControl]="row.controls.upper"
+                  /></label>
+                }
+              }
+            </fieldset>
+          }
+        }
+      </fieldset>
+    }
+  }
+  <button type="submit" class="button">
+    <i class="pi pi-search" aria-hidden="true"></i>{{ locale.t(compact() ? 'search' : 'apply') }}
+  </button>
+  @if (validation(); as message) {
+    <p class="form-message" role="alert">{{ locale.t(message) }}</p>
+  }
+  @if (refsError() || definitionsError()) {
+    <p class="form-message" role="status">{{ locale.t('unavailable') }}</p>
+  }
+</form>

@@ -1,42 +1,18 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
-import { ButtonModule } from 'primeng/button';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
 import { Locale } from '../../core/locale';
-import { ApiFeedbackComponent } from '../../shared/api-feedback.component';
+import { Feedback } from '../../core/feedback/feedback.service';
+import { BrandLogo } from '../../shared/brand-logo';
 
 @Component({
-  imports: [ReactiveFormsModule, ButtonModule, ApiFeedbackComponent],
-  template: `
-    <section class="container grid place-items-center py-16">
-      <form class="card grid w-full max-w-md gap-4" [formGroup]="form" (ngSubmit)="submit()">
-        <h1 class="text-2xl font-bold">{{ locale.t('login') }}</h1>
-        <label
-          >{{ locale.t('email')
-          }}<input formControlName="email" type="email" dir="ltr" autocomplete="username" required
-        /></label>
-        <label
-          >{{ locale.t('password')
-          }}<input
-            formControlName="password"
-            type="password"
-            dir="ltr"
-            autocomplete="current-password"
-            required
-        /></label>
-        @if (error(); as message) {
-          <app-api-feedback [message]="message" />
-        }
-        <button pButton type="submit" [disabled]="form.invalid || pending()">
-          {{ locale.t(pending() ? 'loading' : 'login') }}
-        </button>
-      </form>
-    </section>
-  `,
+  imports: [ReactiveFormsModule, RouterLink, BrandLogo],
+  templateUrl: './login.component.html',
+  styleUrl: './login.component.css',
 })
 export class LoginComponent {
   protected readonly locale = inject(Locale);
@@ -51,12 +27,17 @@ export class LoginComponent {
     password: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
   protected readonly pending = signal(false);
-  protected readonly error = signal<ReturnType<typeof apiError> | null>(null);
+  protected readonly visible = signal(false);
+  private readonly feedback = inject(Feedback);
 
   protected submit() {
-    if (this.form.invalid || this.pending()) return;
+    if (this.pending()) return;
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      this.feedback.show('invalid', 'error');
+      return;
+    }
     this.pending.set(true);
-    this.error.set(null);
     const { email, password } = this.form.getRawValue();
     this.auth
       .login(email, password)
@@ -66,10 +47,12 @@ export class LoginComponent {
       )
       .subscribe({
         next: (user) => {
-          if (user) void this.router.navigateByUrl('/dashboard');
-          else this.error.set('guest');
+          if (user) {
+            this.feedback.show('signedIn', 'success');
+            void this.router.navigateByUrl('/dashboard');
+          } else this.feedback.show('guest', 'error');
         },
-        error: (error) => this.error.set(apiError(error)),
+        error: (error) => this.feedback.show(apiError(error), 'error'),
       });
   }
 }

@@ -1,0 +1,125 @@
+<div class="gallery">
+  @if (active(); as photo) {
+    <div
+      class="gallery-main media-fallback"
+      (pointerdown)="pointerStart($event)"
+      (pointerup)="pointerEnd($event)"
+    >
+      @if (failures().has(photo.display)) {
+        <span>{{ locale.t('noImage') }}</span>
+      } @else {
+        <img
+          [src]="photo.display"
+          [alt]="photo.item.alt_text || title()"
+          width="960"
+          height="640"
+          fetchpriority="high"
+          decoding="async"
+          (error)="failed(photo.display)"
+        />
+        <button type="button" class="button secondary enlarge" (click)="full.showModal()">
+          <i class="pi pi-expand" aria-hidden="true"></i>{{ locale.t('enlarge') }}
+        </button>
+      }
+    </div>
+    <div
+      class="gallery-control"
+      role="group"
+      [attr.aria-label]="locale.t('photos')"
+      (keydown)="keyboard($event)"
+    >
+      <button
+        class="button secondary"
+        type="button"
+        [disabled]="items().length < 2"
+        (click)="step(-1)"
+      >
+        {{ locale.t('prev') }}
+      </button>
+      <span aria-live="polite">{{ index() + 1 }} / {{ items().length }}</span>
+      <button
+        class="button secondary"
+        type="button"
+        [disabled]="items().length < 2"
+        (click)="step(1)"
+      >
+        {{ locale.t('next') }}
+      </button>
+    </div>
+    @if (items().length > 1) {
+      <div class="thumbs">
+        @for (image of items(); track image.item.id; let i = $index) {
+          <button
+            type="button"
+            [attr.aria-pressed]="index() === i"
+            [attr.aria-label]="locale.t('photos') + ' ' + (i + 1)"
+            (click)="index.set(i)"
+          >
+            @if (image.thumbnail && !failures().has(image.thumbnail)) {
+              <img
+                [src]="image.thumbnail"
+                alt=""
+                width="90"
+                height="62"
+                loading="lazy"
+                (error)="failed(image.thumbnail)"
+              />
+            } @else {
+              <span class="pi pi-image" aria-hidden="true"></span>
+            }
+          </button>
+        }
+      </div>
+    }
+  } @else {
+    <div class="gallery-main media-fallback">
+      <p>{{ locale.t('noImage') }}</p>
+    </div>
+  }
+</div>
+<dialog
+  #full
+  class="gallery-dialog"
+  tabindex="0"
+  aria-labelledby="gallery-title"
+  (keydown)="keyboard($event)"
+>
+  <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
+    <h2 id="gallery-title">{{ locale.t('photos') }}</h2>
+    <button class="button secondary" type="button" (click)="full.close()">
+      {{ locale.t('close') }}
+    </button>
+  </div>
+  @if (active(); as photo) {
+    @if (failures().has(photo.display)) {
+      <p>{{ locale.t('noImage') }}</p>
+    } @else {
+      <img
+        [src]="photo.display"
+        [alt]="photo.item.alt_text || title()"
+        width="960"
+        height="640"
+        (error)="failed(photo.display)"
+      />
+    }
+    <div class="gallery-control">
+      <button
+        class="button secondary"
+        type="button"
+        [disabled]="items().length < 2"
+        (click)="step(-1)"
+      >
+        {{ locale.t('prev') }}
+      </button>
+      <span aria-live="polite">{{ index() + 1 }} / {{ items().length }}</span>
+      <button
+        class="button secondary"
+        type="button"
+        [disabled]="items().length < 2"
+        (click)="step(1)"
+      >
+        {{ locale.t('next') }}
+      </button>
+    </div>
+  }
+</dialog>
