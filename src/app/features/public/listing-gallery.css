@@ -64,5 +64,6 @@
   width: 100%;
   height: min(58dvh, 590px);
   object-fit: contain;
+  touch-action: pan-y;
   background: var(--deep);
 }

@@ -25,7 +25,7 @@
     </div>
     <div class="listing-text">
       @if (price()) {
-        <p class="price">
+        <p class="price market-price">
           <bdi>{{ price() }}</bdi>
           @if (currency(); as item) {
             <bdi class="unit">{{ item.code }}</bdi>

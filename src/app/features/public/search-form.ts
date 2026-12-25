@@ -7,8 +7,9 @@ import {
   input,
   output,
   signal,
+  untracked,
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import {
   FormControl,
   FormGroup,
@@ -19,7 +20,15 @@ import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs
 import { Locale } from '../../core/locale';
 import { MarketApi } from './market-api';
 import { AttributeDefinition, catalogName, Location } from './market.models';
-import { AttributeOperator, Criterion, safeId, searchError, SearchState } from './search-state';
+import { readState } from './read-state';
+import {
+  AttributeOperator,
+  Criterion,
+  hasPriceContext,
+  safeId,
+  searchError,
+  SearchState,
+} from './search-state';
 
 const operators = {
   eq: 'equals',
@@ -54,7 +63,6 @@ export class SearchForm {
   });
   protected readonly countries = signal<readonly import('./market.models').CatalogEntry[]>([]);
   protected readonly amenities = signal<readonly import('./market.models').Amenity[]>([]);
-  protected readonly locations = toSignal(this.reference(this.api.locations), { initialValue: [] });
   protected readonly base = this.fb.group({
     purpose: this.fb.control<SearchState['purpose']>(''),
     keyword: '',
@@ -70,6 +78,19 @@ export class SearchForm {
     amenity_ids: this.fb.control<string[]>([]),
   });
   private readonly selectedType = this.base.controls.property_type_id;
+  private readonly country = toSignal(this.base.controls.country_id.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly page = signal(1);
+  private readonly locationQuery = computed(() => ({
+    country: this.country(),
+    page: this.page(),
+  }));
+  protected readonly locations = toSignal(
+    toObservable(this.locationQuery).pipe(
+      switchMap(({ country, page }) => readState(this.api.locationPage(page, country))),
+    ),
+  );
   protected readonly attributes = this.fb.array<
     FormGroup<{
       operator: FormControl<AttributeOperator>;
@@ -79,18 +100,29 @@ export class SearchForm {
     }>
   >([]);
   protected readonly definitions = signal<readonly AttributeDefinition[]>([]);
-  protected readonly hierarchy = computed(() => organizeLocations(this.locations()));
+  protected readonly hierarchy = computed(() => {
+    const page = this.locations();
+    return page?.kind === 'ready' ? organizeLocations(page.value.data) : [];
+  });
+  protected readonly selectedOutsidePage = computed(() => {
+    const available = new Set(this.hierarchy().map(({ location }) => location.id));
+    return this.selectedLocations().filter((id) => !available.has(id));
+  });
+  private readonly selectedLocations = toSignal(this.base.controls.location_ids.valueChanges, {
+    initialValue: [],
+  });
   private initialCriteria: readonly Criterion[] = [];
   private restoredType = '';
 
   constructor() {
     effect(() => {
       const current = this.state();
+      this.page.set(1);
       this.validation.set(null);
       this.initialCriteria = current.attributes;
       this.restoredType = current.property_type_id;
       this.base.patchValue(current);
-      this.syncAttributes(this.definitions());
+      untracked(() => this.syncAttributes(this.definitions()));
     });
     this.selectedType.valueChanges
       .pipe(
@@ -148,6 +180,11 @@ export class SearchForm {
   }
   protected updateCountry() {
     this.base.controls.location_ids.setValue([]);
+    this.page.set(1);
+  }
+
+  protected changeLocationPage(delta: number) {
+    this.page.update((page) => Math.max(1, Math.min(10000, page + delta)));
   }
 
   protected submit() {
@@ -172,11 +209,12 @@ export class SearchForm {
       keyword: raw.keyword.trim(),
       rental_period: raw.rental_period.trim(),
       attributes:
-        this.definitionsError() && raw.property_type_id === this.restoredType
+        !this.definitions().length && raw.property_type_id === this.restoredType
           ? [...this.initialCriteria]
           : criteria,
       page: 1,
     };
+    if (next.sort.startsWith('price_') && !hasPriceContext(next)) next.sort = 'newest';
     const error = searchError(next);
     this.validation.set(error);
     if (!error) this.apply.emit(next);
@@ -283,11 +321,13 @@ export function attributeValue(definition: AttributeDefinition, row: AttributeIn
 }
 
 function organizeLocations(locations: readonly Location[]) {
+  const ids = new Set(locations.map((location) => location.id));
   const children = new Map<string | null, Location[]>();
   for (const location of locations) {
-    const siblings = children.get(location.parent_id) ?? [];
+    const parent = location.parent_id && ids.has(location.parent_id) ? location.parent_id : null;
+    const siblings = children.get(parent) ?? [];
     siblings.push(location);
-    children.set(location.parent_id, siblings);
+    children.set(parent, siblings);
   }
   const output: { location: Location; depth: number }[] = [];
   const append = (parent: string | null, depth: number) => {

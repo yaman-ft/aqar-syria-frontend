@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { EMPTY, expand, forkJoin, map, reduce, shareReplay } from 'rxjs';
+import { forkJoin, map, Observable, shareReplay, throwError } from 'rxjs';
 import { Envelope, requireSafeIds } from '../../core/api/models';
 import {
   Amenity,
@@ -11,6 +11,7 @@ import {
   Location,
   MarkerPage,
   Page,
+  publicCoordinate,
   PublicListing,
   slugPattern,
   WireMarkerPage,
@@ -22,6 +23,7 @@ const base = '/api/v1';
 @Injectable({ providedIn: 'root' })
 export class MarketApi {
   private readonly http = inject(HttpClient);
+  private lastAttributeRequest?: { type: number; response: Observable<AttributeDefinition[]> };
 
   listings(query: Query) {
     return this.get<Page<PublicListing>>('/listings', query).pipe(
@@ -37,12 +39,24 @@ export class MarketApi {
     return this.get<Envelope<PublicListing>>(`/listings/${slug}`).pipe(
       map(({ data }) => {
         this.checkListing(data);
+        if (data.slug !== slug) throw new Error('Mismatched public listing');
         return data;
       }),
     );
   }
 
   markers(query: Query, bounds: Bounds) {
+    if (
+      ![bounds.north, bounds.south, bounds.east, bounds.west].every(Number.isFinite) ||
+      bounds.north > 90 ||
+      bounds.south < -90 ||
+      bounds.east > 180 ||
+      bounds.west < -180 ||
+      Number(bounds.north.toFixed(7)) <= Number(bounds.south.toFixed(7)) ||
+      Number(bounds.east.toFixed(7)) <= Number(bounds.west.toFixed(7))
+    ) {
+      return throwError(() => new Error('Invalid public map bounds'));
+    }
     const bbox = Object.fromEntries(
       Object.entries(bounds).map(([key, value]) => [key, value.toFixed(7)]),
     );
@@ -51,8 +65,8 @@ export class MarketApi {
         ...page,
         data: page.data.flatMap((marker) => {
           requireSafeIds(marker.id, marker.currency_id, marker.property_type_id);
-          const latitude = parseCoordinate(marker.public_latitude);
-          const longitude = parseCoordinate(marker.public_longitude);
+          const latitude = publicCoordinate(marker.public_latitude, 90);
+          const longitude = publicCoordinate(marker.public_longitude, 180);
           const inside =
             slugPattern.test(marker.slug) &&
             latitude >= bounds.south &&
@@ -71,15 +85,10 @@ export class MarketApi {
   readonly countries = this.catalog<CatalogEntry>('/countries');
   readonly currencies = this.catalog<Currency>('/currencies');
   readonly amenities = this.catalog<Amenity>('/amenities');
-  readonly locations = this.locationsPage(1).pipe(
-    expand((page) =>
-      page.links.next && page.meta.current_page < 10000
-        ? this.locationsPage(page.meta.current_page + 1)
-        : EMPTY,
-    ),
-    reduce((entries, page) => [...entries, ...page.data], [] as readonly Location[]),
+  private readonly firstLocations = this.fetchLocations(1, '').pipe(
     shareReplay({ bufferSize: 1, refCount: true }),
   );
+  readonly locations = this.firstLocations.pipe(map((page) => page.data));
   readonly displayCatalog = forkJoin({
     types: this.propertyTypes,
     locations: this.locations,
@@ -88,16 +97,27 @@ export class MarketApi {
 
   attributes(type: number) {
     requireSafeIds(type);
-    return this.catalog<AttributeDefinition>(`/property-types/${type}/attributes`).pipe(
+    if (this.lastAttributeRequest?.type === type) return this.lastAttributeRequest.response;
+    const response = this.catalog<AttributeDefinition>(`/property-types/${type}/attributes`).pipe(
       map((entries) => {
         for (const entry of entries) entry.options.forEach((option) => requireSafeIds(option.id));
         return entries.filter((entry) => entry.is_filterable);
       }),
     );
+    this.lastAttributeRequest = { type, response };
+    return response;
   }
 
-  private locationsPage(page: number) {
-    return this.get<Page<Location>>('/locations', { page: String(page), per_page: '100' }).pipe(
+  locationPage(page: number, country: string) {
+    return page === 1 && !country ? this.firstLocations : this.fetchLocations(page, country);
+  }
+
+  private fetchLocations(page: number, country: string) {
+    return this.get<Page<Location>>('/locations', {
+      page: String(page),
+      per_page: '100',
+      ...(country ? { country_id: country } : {}),
+    }).pipe(
       map((result) => {
         result.data.forEach((location) => requireSafeIds(location.country_id));
         return result;
@@ -119,6 +139,7 @@ export class MarketApi {
     return this.http.get<T>(base + path, {
       headers: { Accept: 'application/json' },
       params: new HttpParams({ fromObject: query }),
+      timeout: 15000,
       transferCache: false,
     });
   }
@@ -128,11 +149,4 @@ export class MarketApi {
     if (listing.property_type_id != null) requireSafeIds(listing.property_type_id);
     if (!slugPattern.test(listing.slug)) throw new Error('Invalid public listing slug');
   }
-}
-
-function parseCoordinate(value: unknown): number {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  return typeof value === 'string' && /^-?\d{1,3}(?:\.\d{1,12})?$/.test(value)
-    ? Number(value)
-    : NaN;
 }

@@ -8,7 +8,7 @@ import { MarketHeader } from './market-header';
   imports: [RouterOutlet, RouterLink, MarketHeader, BrandLogo],
   template: `
     <app-market-header />
-    <main id="main-content"><router-outlet /></main>
+    <main id="main-content" tabindex="-1"><router-outlet /></main>
     <footer class="border-t border-[var(--border)] bg-white py-10">
       <div class="market-container flex flex-wrap items-start justify-between gap-6">
         <div>

@@ -1,77 +1,76 @@
 <section class="market-container login-shell">
-
-    <div class="login-panel">
-      <div class="welcome">
-        <app-brand-logo />
-        <h1>{{ locale.t('welcomeBack') }}</h1>
-        <p class="muted">{{ locale.t('loginIntro') }}</p>
-      </div>
-      <form class="login-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <label class="field"
-          >{{ locale.t('email') }}
-          <input
-            formControlName="email"
-            type="email"
-            dir="ltr"
-            autocomplete="username"
-            required
-            [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
-            [attr.aria-describedby]="
-              form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null
-            "
-          />
-        </label>
-        @if (form.controls.email.touched && form.controls.email.invalid) {
-          <p id="email-error" class="field-error">{{ locale.t('emailInvalid') }}</p>
-        }
-        <label class="field"
-          >{{ locale.t('password') }}
-          <input
-            formControlName="password"
-            [type]="visible() ? 'text' : 'password'"
-            dir="ltr"
-            autocomplete="current-password"
-            required
-            [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-            [attr.aria-describedby]="
-              form.controls.password.touched && form.controls.password.invalid
-                ? 'password-error'
-                : null
-            "
-          />
-        </label>
-        @if (form.controls.password.touched && form.controls.password.invalid) {
-          <p id="password-error" class="field-error">{{ locale.t('passwordRequired') }}</p>
-        }
-        <button
-          class="reveal text-link"
-          type="button"
-          [attr.aria-pressed]="visible()"
-          (click)="visible.update((value) => !value)"
-        >
-          {{ locale.t(visible() ? 'hidePassword' : 'showPassword') }}
-        </button>
-        <button class="button" type="submit" [disabled]="pending()">
-          {{ locale.t(pending() ? 'loading' : 'login') }}
-        </button>
-      </form>
-      <p class="mt-4">
-        {{ locale.t('newMember') }}
-        <a class="text-link" routerLink="/auth/signup">{{ locale.t('signup') }}</a>
-      </p>
-      <a class="text-link back" routerLink="/listings">{{ locale.t('browse') }}</a>
+  <div class="login-panel">
+    <div class="welcome">
+      <app-brand-logo />
+      <h1>{{ locale.t('welcomeBack') }}</h1>
+      <p class="muted">{{ locale.t('loginIntro') }}</p>
     </div>
-    <div class="login-visual">
-      <img
-        class="animated-photo"
-        src="/market-architecture-900.jpg"
-        width="900"
-        height="450"
-        alt=""
-      />
-      <div>
-        <p>{{ locale.t('offers') }}</p>
-        <strong>{{ locale.t('marketTitle') }}</strong>
-      </div>
+    <form class="login-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+      <label class="field"
+        >{{ locale.t('email') }}
+        <input
+          formControlName="email"
+          type="email"
+          dir="ltr"
+          autocomplete="username"
+          required
+          [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+          [attr.aria-describedby]="
+            form.controls.email.touched && form.controls.email.invalid ? 'email-error' : null
+          "
+        />
+      </label>
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p id="email-error" class="field-error">{{ locale.t('emailInvalid') }}</p>
+      }
+      <label class="field"
+        >{{ locale.t('password') }}
+        <input
+          formControlName="password"
+          [type]="visible() ? 'text' : 'password'"
+          dir="ltr"
+          autocomplete="current-password"
+          required
+          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
+          [attr.aria-describedby]="
+            form.controls.password.touched && form.controls.password.invalid
+              ? 'password-error'
+              : null
+          "
+        />
+      </label>
+      @if (form.controls.password.touched && form.controls.password.invalid) {
+        <p id="password-error" class="field-error">{{ locale.t('passwordRequired') }}</p>
+      }
+      <button
+        class="reveal text-link"
+        type="button"
+        [attr.aria-pressed]="visible()"
+        (click)="visible.update((value) => !value)"
+      >
+        {{ locale.t(visible() ? 'hidePassword' : 'showPassword') }}
+      </button>
+      <button class="button" type="submit" [disabled]="pending()">
+        {{ locale.t(pending() ? 'loading' : 'login') }}
+      </button>
+    </form>
+    <p class="mt-4">
+      {{ locale.t('newMember') }}
+      <a class="text-link" routerLink="/auth/signup">{{ locale.t('signup') }}</a>
+    </p>
+    <a class="text-link back" routerLink="/listings">{{ locale.t('browse') }}</a>
+  </div>
+  <div class="login-visual">
+    <img
+      class="animated-photo"
+      src="/market-architecture-900.jpg"
+      width="900"
+      height="450"
+      alt=""
+    />
+    <div>
+      <p>{{ locale.t('offers') }}</p>
+      <strong>{{ locale.t('marketTitle') }}</strong>
     </div>
+  </div>
 </section>

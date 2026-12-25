@@ -78,18 +78,46 @@
     <label class="field"
       >{{ locale.t('location') }}
       <select multiple size="4" formControlName="location_ids">
+        @for (id of selectedOutsidePage(); track id) {
+          <option [value]="id">{{ locale.t('location') }} · {{ id }}</option>
+        }
         @for (item of hierarchy(); track item.location.id) {
-          @if (
-            !base.controls.country_id.value ||
-            base.controls.country_id.value === '' + item.location.country_id
-          ) {
-            <option [value]="item.location.id">
-              {{ '— '.repeat(item.depth) }}{{ name(item.location, locale.current()) }}
-            </option>
-          }
+          <option [value]="item.location.id">
+            {{ '— '.repeat(item.depth) }}{{ name(item.location, locale.current()) }}
+          </option>
         }
       </select>
     </label>
+    @let locationPage = locations();
+    @if (locationPage?.kind === 'error') {
+      <p class="muted" role="status">{{ locale.t('noLocations') }}</p>
+    }
+    @if (page() > 1 || (locationPage?.kind === 'ready' && locationPage?.value?.links?.next)) {
+      <div
+        class="flex items-center justify-between gap-2"
+        [attr.aria-label]="locale.t('locations')"
+      >
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="page() === 1"
+          (click)="changeLocationPage(-1)"
+        >
+          {{ locale.t('prev') }}
+        </button>
+        <span aria-live="polite">{{ locale.t('page') }} {{ page() }}</span>
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="
+            page() === 10000 || locationPage?.kind !== 'ready' || !locationPage?.value?.links?.next
+          "
+          (click)="changeLocationPage(1)"
+        >
+          {{ locale.t('next') }}
+        </button>
+      </div>
+    }
   }
   <label class="field"
     >{{ locale.t('type') }}

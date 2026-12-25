@@ -7,7 +7,7 @@ import { MarketHeader } from './market-header';
 @Component({
   imports: [RouterOutlet, MarketHeader],
   template:
-    '<app-market-header [compact]="true" /><main id="main-content" class="min-h-[82vh]"><router-outlet /></main>',
+    '<app-market-header [compact]="true" /><main id="main-content" tabindex="-1" class="min-h-[82vh]"><router-outlet /></main>',
 })
 export class AccountLayout {
   constructor() {

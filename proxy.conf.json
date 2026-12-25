@@ -11,6 +11,7 @@
   "/api/v1/register": { "target": "http://localhost:8000" },
   "/api/v1/logout": { "target": "http://localhost:8000" },
   "/api/v1/email/verification-notification": { "target": "http://localhost:8000" },
+  "/api/v1/email/verify/**": { "target": "http://localhost:8000" },
   "/api/v1/me": { "target": "http://localhost:8000" },
   "/api/v1/me/organization-context": { "target": "http://localhost:8000" },
   "/sanctum/csrf-cookie": { "target": "http://localhost:8000" }

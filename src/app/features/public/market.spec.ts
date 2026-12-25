@@ -129,6 +129,51 @@ describe('Phase 14 public contract', () => {
     ).toThrow();
   });
 
+  it('drops malformed URL operands while preserving false, zero and valid option lists', () => {
+    const criteria = [
+      { attribute_id: 1, operator: 'eq', value: false },
+      { attribute_id: 2, operator: 'eq', value: 0 },
+      { attribute_id: 3, operator: 'in', value: [2, 7] },
+    ];
+    const state = readSearch(
+      convertToParamMap({
+        property_type_id: '1',
+        attributes: JSON.stringify([
+          ...criteria,
+          { attribute_id: 4, operator: 'in', value: [1, 1] },
+          { attribute_id: 5, operator: 'between', value: { min: '2.01' } },
+          { attribute_id: 6, operator: 'eq', value: null },
+          { attribute_id: 7, operator: 'in', value: [9007199254740992] },
+        ]),
+      }),
+    );
+    expect(state.attributes).toEqual(criteria);
+  });
+
+  it('shares the first location page without prefetching the rest of the catalog', async () => {
+    const api = TestBed.inject(MarketApi);
+    const http = TestBed.inject(HttpTestingController);
+    const labels = firstValueFrom(api.locations);
+    const picker = firstValueFrom(api.locationPage(1, ''));
+    const first = http.expectOne((request) => request.url === '/api/v1/locations');
+    first.flush({
+      data: [],
+      links: { next: 'https://example.test/?page=2' },
+      meta: { current_page: 1 },
+    });
+    expect(await labels).toEqual([]);
+    expect((await picker).links.next).toBeTruthy();
+    http.verify();
+
+    const requested = firstValueFrom(api.locationPage(2, '1'));
+    const second = http.expectOne((request) => request.url === '/api/v1/locations');
+    expect(second.request.params.get('page')).toBe('2');
+    expect(second.request.params.get('country_id')).toBe('1');
+    second.flush({ data: [], links: { next: null }, meta: { current_page: 2 } });
+    expect((await requested).meta.current_page).toBe(2);
+    http.verify();
+  });
+
   it('formats a price beyond safe-number precision and restricts media to the exact public variant', () => {
     expect(formatDecimal('900719925474099312.05', 'en')).toBe('900,719,925,474,099,312.05');
     const exact = '/api/v1/listings/fixture/media/' + ids[0] + '/display';
@@ -224,6 +269,27 @@ describe('Phase 14 public contract', () => {
     http.verify();
   });
 
+  it('withdraws an open listing when Laravel reports it is no longer public', async () => {
+    const harness = await RouterTestingHarness.create('/listings/fixture');
+    const http = TestBed.inject(HttpTestingController);
+    const initial = await vi.waitFor(() => http.expectOne('/api/v1/listings/fixture'));
+    initial.flush({ data: listing });
+    catalogs(http);
+    harness.detectChanges();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      const revalidated = await vi.waitFor(() => http.expectOne('/api/v1/listings/fixture'));
+      revalidated.flush({}, { status: 404, statusText: 'Not Found' });
+      harness.detectChanges();
+      expect(harness.routeNativeElement?.textContent).toContain('غير متاح');
+      expect(document.querySelector('#market-structured-data')).toBeNull();
+    } finally {
+      visibility.mockRestore();
+    }
+    http.verify();
+  });
+
   it('requests bounds and preserves truncation while discarding invalid public coordinates', async () => {
     const api = TestBed.inject(MarketApi);
     const http = TestBed.inject(HttpTestingController);
@@ -244,6 +310,18 @@ describe('Phase 14 public contract', () => {
     expect(data.data.map((marker) => marker.id)).toEqual([1]);
     expect(data.data[0].public_latitude).toBe(34);
     expect(data.meta.truncated).toBe(true);
+    http.verify();
+  });
+
+  it('rejects bounds that collapse when serialized or exceed geographic limits', async () => {
+    const api = TestBed.inject(MarketApi);
+    const http = TestBed.inject(HttpTestingController);
+    await expect(
+      firstValueFrom(api.markers({}, { north: 34.000000001, south: 34, east: 38, west: 35 })),
+    ).rejects.toThrow('Invalid public map bounds');
+    await expect(
+      firstValueFrom(api.markers({}, { north: 91, south: 34, east: 38, west: 35 })),
+    ).rejects.toThrow('Invalid public map bounds');
     http.verify();
   });
 });

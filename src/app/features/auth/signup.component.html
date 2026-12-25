@@ -1,91 +1,195 @@
 <section class="market-container signup-shell">
-
-  <div class="market-container signup-shell">
+  @if (step() === 'done') {
+    <div class="card signup-card confirmation">
+      <img src="/aqarsyrianl-icon.png" alt="" width="64" height="64" />
+      <h1 tabindex="-1">{{ locale.t('signupSuccessTitle') }}</h1>
+      <p class="muted">{{ locale.t('signupSuccessDetails') }}</p>
+      <a class="button" routerLink="/auth/login">{{ locale.t('login') }}</a>
+    </div>
+  } @else {
     <header class="signup-intro">
-      <h1>{{ locale.t('signup') }}</h1>
-      <p class="muted mt-2">{{ locale.t('signupIntro') }}</p>
+      <app-brand-logo />
+      <h1 tabindex="-1">
+        {{
+          locale.t(
+            step() === 'role'
+              ? 'signup'
+              : form.controls.account_type.value === 'owner'
+                ? 'signupOwnerTitle'
+                : 'signupSeekerTitle'
+          )
+        }}
+      </h1>
+      <p class="muted">
+        {{
+          locale.t(
+            step() === 'role'
+              ? 'signupIntro'
+              : form.controls.account_type.value === 'owner'
+                ? 'signupOwnerDetails'
+                : 'signupSeekerDetails'
+          )
+        }}
+      </p>
     </header>
     <div class="card signup-card">
-      <form class="signup-form" [formGroup]="form" (ngSubmit)="submit()" novalidate>
-        <div class="names">
-          <label class="field"
-            >{{ locale.t('firstName')
-            }}<input
-              formControlName="first_name"
-              autocomplete="given-name"
-              maxlength="100"
-              required
-              [attr.aria-invalid]="invalid('first_name')"
-          /></label>
-          <label class="field"
-            >{{ locale.t('lastName')
-            }}<input
-              formControlName="last_name"
-              autocomplete="family-name"
-              maxlength="100"
-              required
-              [attr.aria-invalid]="invalid('last_name')"
-          /></label>
-        </div>
-        <label class="field"
-          >{{ locale.t('email')
-          }}<input
-            type="email"
-            dir="ltr"
-            formControlName="email"
-            autocomplete="email"
-            maxlength="255"
-            required
-            [attr.aria-invalid]="invalid('email')"
-        /></label>
-        <label class="field"
-          >{{ locale.t('password')
-          }}<input
-            type="password"
-            dir="ltr"
-            formControlName="password"
-            autocomplete="new-password"
-            minlength="8"
-            required
-            aria-describedby="signup-password-hint"
-            [attr.aria-invalid]="invalid('password')"
-          /><small class="muted" id="signup-password-hint">{{
-            locale.t('passwordLength')
-          }}</small></label
-        >
-        <label class="field"
-          >{{ locale.t('confirmPassword')
-          }}<input
-            type="password"
-            dir="ltr"
-            formControlName="password_confirmation"
-            autocomplete="new-password"
-            required
-            [attr.aria-invalid]="invalid('password_confirmation') || mismatch()"
-        /></label>
-        <fieldset>
-          <legend>{{ locale.t('accountType') }}</legend>
-          <div class="names roles">
-            <label
-              ><input type="radio" formControlName="account_type" value="seeker" />{{
-                locale.t('seekerType')
-              }}</label
-            >
-            <label
-              ><input type="radio" formControlName="account_type" value="owner" />{{
-                locale.t('ownerType')
-              }}</label
-            >
+      <form [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="pending()" novalidate>
+        @if (step() === 'role') {
+          <fieldset
+            class="form-fields"
+            [attr.aria-describedby]="fieldError('account_type') ? 'account-type-error' : null"
+          >
+            <legend>{{ locale.t('accountType') }} <span aria-hidden="true">*</span></legend>
+            @for (role of roles; track role.value) {
+              <label class="role-card">
+                <input
+                  type="radio"
+                  formControlName="account_type"
+                  [value]="role.value"
+                  required
+                  [attr.aria-invalid]="!!fieldError('account_type')"
+                  [attr.aria-describedby]="fieldError('account_type') ? 'account-type-error' : null"
+                />
+                <i class="pi role-icon" [class]="role.icon" aria-hidden="true"></i>
+                <span
+                  ><strong>{{ locale.t(role.title) }}</strong
+                  ><small>{{ locale.t(role.description) }}</small></span
+                >
+              </label>
+            }
+            @if (fieldError('account_type'); as error) {
+              <p id="account-type-error" class="field-error" role="alert">{{ locale.t(error) }}</p>
+            }
+            <button type="submit" class="button">{{ locale.t('signupContinue') }}</button>
+          </fieldset>
+        } @else {
+          <div class="selected-role">
+            <span>{{
+              locale.t(form.controls.account_type.value === 'owner' ? 'ownerType' : 'seekerType')
+            }}</span>
+            <button class="text-link" type="button" [disabled]="pending()" (click)="changeRole()">
+              {{ locale.t('signupChangeRole') }}
+            </button>
           </div>
-        </fieldset>
-        <button type="submit" class="button" [disabled]="pending()">
-          {{ locale.t(pending() ? 'loading' : 'signup') }}
-        </button>
+          @if (message(); as status) {
+            <div id="signup-status" class="form-error" tabindex="-1" role="alert">
+              {{ locale.t(status) }}
+            </div>
+          }
+          <fieldset class="form-fields" [disabled]="pending()">
+            <legend class="sr-only">{{ locale.t('signupAccountInfo') }}</legend>
+            <div class="name-fields">
+              @for (field of nameFields; track field) {
+                <label class="field"
+                  >{{ locale.t(field === 'first_name' ? 'firstName' : 'lastName') }} *
+                  <input
+                    [formControlName]="field"
+                    [attr.name]="field"
+                    [autocomplete]="field === 'first_name' ? 'given-name' : 'family-name'"
+                    maxlength="100"
+                    required
+                    [attr.aria-invalid]="!!fieldError(field)"
+                    [attr.aria-describedby]="fieldError(field) ? field + '-error' : null"
+                  />
+                  @if (fieldError(field); as error) {
+                    <small class="field-error" [id]="field + '-error'">{{ locale.t(error) }}</small>
+                  }
+                </label>
+              }
+            </div>
+            <label class="field"
+              >{{ locale.t('email') }} *
+              <input
+                type="email"
+                dir="ltr"
+                formControlName="email"
+                autocomplete="email"
+                maxlength="255"
+                required
+                [attr.aria-invalid]="!!fieldError('email')"
+                [attr.aria-describedby]="fieldError('email') ? 'signup-email-error' : null"
+              />
+              @if (fieldError('email'); as error) {
+                <small class="field-error" id="signup-email-error">{{ locale.t(error) }}</small>
+              }
+            </label>
+            <label class="field"
+              ><span
+                >{{ locale.t('signupPhone') }}
+                <small class="muted">{{ locale.t('signupOptional') }}</small></span
+              >
+              <input
+                type="tel"
+                dir="ltr"
+                formControlName="phone"
+                autocomplete="tel"
+                inputmode="tel"
+                maxlength="32"
+                [attr.aria-invalid]="!!fieldError('phone')"
+                [attr.aria-describedby]="fieldError('phone') ? 'signup-phone-error' : null"
+              />
+              @if (fieldError('phone'); as error) {
+                <small class="field-error" id="signup-phone-error">{{ locale.t(error) }}</small>
+              }
+            </label>
+            <label class="field"
+              >{{ locale.t('password') }} *
+              <input
+                [type]="visible() ? 'text' : 'password'"
+                dir="ltr"
+                formControlName="password"
+                autocomplete="new-password"
+                minlength="8"
+                required
+                [attr.aria-invalid]="!!fieldError('password')"
+                [attr.aria-describedby]="
+                  fieldError('password')
+                    ? 'signup-password-hint signup-password-error'
+                    : 'signup-password-hint'
+                "
+              />
+              <small id="signup-password-hint" class="muted">{{
+                locale.t('passwordLength')
+              }}</small>
+              @if (fieldError('password'); as error) {
+                <small class="field-error" id="signup-password-error">{{ locale.t(error) }}</small>
+              }
+            </label>
+            <label class="field"
+              >{{ locale.t('confirmPassword') }} *
+              <input
+                [type]="visible() ? 'text' : 'password'"
+                dir="ltr"
+                formControlName="password_confirmation"
+                autocomplete="new-password"
+                required
+                [attr.aria-invalid]="!!fieldError('password_confirmation')"
+                [attr.aria-describedby]="
+                  fieldError('password_confirmation') ? 'signup-confirm-error' : null
+                "
+              />
+              @if (fieldError('password_confirmation'); as error) {
+                <small class="field-error" id="signup-confirm-error">{{ locale.t(error) }}</small>
+              }
+            </label>
+            <button
+              type="button"
+              class="text-link password-toggle"
+              [attr.aria-pressed]="visible()"
+              (click)="visible.set(!visible())"
+            >
+              {{ locale.t('signupShowPasswords') }}
+            </button>
+            <button type="submit" class="button" [disabled]="pending()">
+              {{ locale.t(pending() ? 'loading' : 'signup') }}
+            </button>
+          </fieldset>
+        }
       </form>
-      <p class="mt-5">
+      <p class="login-link">
         {{ locale.t('alreadyMember') }}
-        <a class="text-link" routerLink="/auth/login">{{ locale.t('login') }}</a>
+        <a routerLink="/auth/login" class="text-link">{{ locale.t('login') }}</a>
       </p>
     </div>
-  </div>
+  }
 </section>

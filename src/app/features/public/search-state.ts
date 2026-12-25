@@ -64,7 +64,7 @@ export function readSearch(params: ParamMap): SearchState {
   };
   return {
     purpose: purpose === 'sale' || purpose === 'rent' ? purpose : '',
-    keyword: string('keyword').slice(0, 100),
+    keyword: string('keyword').trim().slice(0, 100),
     property_type_id: id('property_type_id'),
     country_id: id('country_id'),
     location_ids: unique(
@@ -75,7 +75,7 @@ export function readSearch(params: ParamMap): SearchState {
     currency_id: id('currency_id'),
     min_price: string('min_price'),
     max_price: string('max_price'),
-    rental_period: string('rental_period').slice(0, 50),
+    rental_period: string('rental_period').trim().slice(0, 50),
     min_area: string('min_area'),
     max_area: string('max_area'),
     amenity_ids: unique(params.getAll('amenity_ids[]').filter(safeId)).slice(0, 20),
@@ -100,6 +100,7 @@ function readAttributes(json: string): Criterion[] {
           typeof row.attribute_id !== 'number' ||
           !['eq', 'gte', 'lte', 'between', 'in'].includes(row.operator) ||
           !Object.hasOwn(row, 'value') ||
+          !validOperand(row.operator, row.value) ||
           seen.has(row.attribute_id)
         )
           return false;
@@ -110,6 +111,36 @@ function readAttributes(json: string): Criterion[] {
   } catch {
     return [];
   }
+}
+
+function validOperand(operator: AttributeOperator, value: unknown): boolean {
+  const scalar = (operand: unknown) =>
+    (typeof operand === 'string' && operand.trim() !== '' && !operand.includes('\0')) ||
+    typeof operand === 'boolean' ||
+    (typeof operand === 'number' &&
+      Number.isFinite(operand) &&
+      Math.abs(operand) <= Number.MAX_SAFE_INTEGER);
+  if (operator === 'in')
+    return (
+      Array.isArray(value) &&
+      value.length > 0 &&
+      value.length <= 100 &&
+      new Set(value).size === value.length &&
+      value.every((id) => typeof id === 'number' && safeId(String(id)))
+    );
+  if (operator === 'between')
+    return (
+      !!value &&
+      typeof value === 'object' &&
+      Object.keys(value).length === 2 &&
+      'min' in value &&
+      'max' in value &&
+      typeof value.min !== 'boolean' &&
+      typeof value.max !== 'boolean' &&
+      scalar(value.min) &&
+      scalar(value.max)
+    );
+  return scalar(value);
 }
 
 export function searchQuery(state: SearchState, mode: 'url' | 'list' | 'map' = 'url') {
@@ -127,6 +158,7 @@ export function searchQuery(state: SearchState, mode: 'url' | 'list' | 'map' = '
 }
 
 export function searchError(state: SearchState) {
+  if (state.keyword.includes('\0') || state.rental_period.includes('\0')) return 'invalid' as const;
   for (const [min, max] of [
     [state.min_price, state.max_price],
     [state.min_area, state.max_area],
@@ -140,16 +172,21 @@ export function searchError(state: SearchState) {
   }
   const comparesPrice = state.min_price || state.max_price || state.sort.startsWith('price_');
   if (
-    (comparesPrice &&
-      (!state.currency_id ||
-        !state.purpose ||
-        (state.purpose === 'rent' && !state.rental_period.trim()))) ||
+    (comparesPrice && !hasPriceContext(state)) ||
     (state.rental_period && state.purpose !== 'rent')
   )
     return 'priceContext' as const;
   if (new TextEncoder().encode(JSON.stringify(state.attributes)).length > 8192)
     return 'invalidAttributes' as const;
   return null;
+}
+
+export function hasPriceContext(state: SearchState) {
+  return !!(
+    state.currency_id &&
+    state.purpose &&
+    (state.purpose !== 'rent' || state.rental_period.trim())
+  );
 }
 
 function cents(value: string) {

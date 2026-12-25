@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, computed, effect, inject } from '@angular/core';
-import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { DOCUMENT } from '@angular/common';
+import { afterNextRender, Component, computed, DestroyRef, effect, inject } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import {
   catchError,
@@ -24,7 +25,14 @@ import { Seo } from '../../core/seo';
 import { ListingCard } from './listing-card';
 import { ListingGallery } from './listing-gallery';
 import { MarketApi } from './market-api';
-import { catalogName, formatDecimal, mediaPath, PublicListing, slugPattern } from './market.models';
+import {
+  catalogName,
+  formatDecimal,
+  mediaPath,
+  publicCoordinate,
+  PublicListing,
+  slugPattern,
+} from './market.models';
 import { readState } from './read-state';
 import { readSearch, searchQuery } from './search-state';
 
@@ -44,7 +52,8 @@ export class ListingDetails {
   private readonly route = inject(ActivatedRoute);
   private readonly api = inject(MarketApi);
   private readonly seo = inject(Seo);
-  protected readonly refresh = new Subject<void>();
+  protected readonly refresh = new Subject<'retry' | 'revalidate'>();
+  private readonly document = inject(DOCUMENT);
   protected readonly catalog = toSignal(readState(this.api.displayCatalog), { requireSync: true });
   protected readonly slug = toSignal(
     this.route.paramMap.pipe(
@@ -59,7 +68,7 @@ export class ListingDetails {
   );
   protected readonly detail = toSignal(
     combineLatest([toObservable(this.slug), this.refresh.pipe(startWith(undefined))]).pipe(
-      switchMap(([slug]) => {
+      switchMap(([slug, action]) => {
         if (!slugPattern.test(slug)) return of({ kind: 'missing' } as const);
         return this.api.details(slug).pipe(
           switchMap((listing) => {
@@ -80,7 +89,6 @@ export class ListingDetails {
               startWith({ kind: 'ready', value: listing } as Detail),
             );
           }),
-          startWith({ kind: 'loading' } as const),
           catchError((error: unknown) =>
             of(
               error instanceof HttpErrorResponse && [404, 410].includes(error.status)
@@ -88,6 +96,10 @@ export class ListingDetails {
                 : ({ kind: 'error', error: apiError(error) } as const),
             ),
           ),
+          (response) =>
+            action === 'revalidate'
+              ? response
+              : response.pipe(startWith({ kind: 'loading' } as const)),
         );
       }),
     ),
@@ -96,6 +108,13 @@ export class ListingDetails {
   protected readonly listing = computed(() => {
     const detail = this.detail();
     return detail.kind === 'ready' && detail.value.slug === this.slug() ? detail.value : null;
+  });
+  protected readonly hasApproximateLocation = computed(() => {
+    const listing = this.listing();
+    return (
+      Number.isFinite(publicCoordinate(listing?.public_latitude, 90)) &&
+      Number.isFinite(publicCoordinate(listing?.public_longitude, 180))
+    );
   });
   protected readonly place = computed(() => {
     const catalog = this.catalog();
@@ -153,6 +172,12 @@ export class ListingDetails {
   });
 
   constructor() {
+    const destroy = inject(DestroyRef);
+    afterNextRender(() => {
+      timer(60_000, 60_000)
+        .pipe(takeUntilDestroyed(destroy))
+        .subscribe(() => this.revalidate());
+    });
     effect(() => {
       const listing = this.listing();
       const path = slugPattern.test(this.slug()) ? `/listings/${this.slug()}` : '/listings';
@@ -186,5 +211,12 @@ export class ListingDetails {
         },
       });
     });
+  }
+
+  protected revalidate() {
+    const listing = this.listing();
+    if (!listing || this.document.visibilityState !== 'visible') return;
+    if (listing.expires_at && Date.parse(listing.expires_at) - Date.now() <= 20_000) return;
+    this.refresh.next('revalidate');
   }
 }

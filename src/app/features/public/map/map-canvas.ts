@@ -23,6 +23,7 @@ export interface MapPin {
   label: string;
 }
 const limits = { south: 28, north: 41, west: 31, east: 47 };
+const syriaCenter: [number, number] = [35, 38.3];
 
 @Component({
   selector: 'app-map-canvas',
@@ -59,7 +60,7 @@ export class MapCanvas {
     if (this.map) this.map.setZoom(this.map.getZoom() + delta);
   }
   protected reset() {
-    this.map?.setView([35, 38.3], 7);
+    if (this.map) this.map.setView(syriaCenter, this.map.getSize().x < 480 ? 6 : 7);
   }
   protected fit() {
     const map = this.map;
@@ -142,7 +143,7 @@ export class MapCanvas {
           zoomControl: false,
           scrollWheelZoom: false,
         })
-        .setView([35, 38.3], 7);
+        .setView(syriaCenter, node.clientWidth < 480 ? 6 : 7);
       this.map = map;
       this.markers = leaflet.layerGroup().addTo(map);
       const provider = this.document.querySelector<HTMLMetaElement>(

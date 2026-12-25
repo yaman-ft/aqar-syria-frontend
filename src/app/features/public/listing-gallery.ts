@@ -24,7 +24,8 @@ export class ListingGallery {
       }),
   );
   protected readonly active = computed(() => this.items()[this.index()]);
-  private touchStart: number | null = null;
+  private touchStart: { pointerId: number; x: number } | null = null;
+  private swiped = false;
 
   constructor() {
     effect(() => {
@@ -45,14 +46,27 @@ export class ListingGallery {
     this.step(forward ? 1 : -1);
   }
   protected pointerStart(event: PointerEvent) {
-    this.touchStart = event.pointerType === 'touch' ? event.clientX : null;
+    this.swiped = false;
+    if (event.pointerType === 'touch' && event.isPrimary)
+      this.touchStart = { pointerId: event.pointerId, x: event.clientX };
   }
   protected pointerEnd(event: PointerEvent) {
-    if (this.touchStart === null) return;
-    const distance = event.clientX - this.touchStart;
-    this.touchStart = null;
-    if (Math.abs(distance) > 40)
+    if (this.touchStart?.pointerId !== event.pointerId) return;
+    const distance = event.clientX - this.touchStart.x;
+    this.cancelPointer(event);
+    if (Math.abs(distance) > 40) {
+      this.swiped = true;
       this.step(distance > 0 === (this.locale.current() === 'ar') ? 1 : -1);
+    }
+  }
+
+  protected enlarge(event: MouseEvent, dialog: HTMLDialogElement) {
+    if (!this.swiped || event.detail === 0) dialog.showModal();
+    this.swiped = false;
+  }
+
+  protected cancelPointer(event: PointerEvent) {
+    if (this.touchStart?.pointerId === event.pointerId) this.touchStart = null;
   }
   protected failed(path: string) {
     this.failures.update((paths) => new Set([...paths, path]));

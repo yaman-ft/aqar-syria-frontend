@@ -1,86 +1,223 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { finalize, switchMap } from 'rxjs';
+import { RouterLink } from '@angular/router';
+import { finalize, Observable, switchMap } from 'rxjs';
 import { ApiService, SignupRequest } from '../../core/api/api.service';
 import { apiError } from '../../core/api/api-error';
-import { Feedback } from '../../core/feedback/feedback.service';
 import { Locale } from '../../core/locale';
+import { BrandLogo } from '../../shared/brand-logo';
+
+type Field = keyof SignupRequest;
+type Message = Parameters<Locale['t']>[0];
+
+const roles = [
+  { value: 'seeker', title: 'seekerType', description: 'seekerTypeDescription', icon: 'pi-search' },
+  { value: 'owner', title: 'ownerType', description: 'ownerTypeDescription', icon: 'pi-home' },
+] as const;
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, BrandLogo],
   templateUrl: './signup.component.html',
   styleUrl: './signup.component.css',
 })
 export class SignupComponent {
   protected readonly locale = inject(Locale);
-  private readonly feedback = inject(Feedback);
   private readonly api = inject(ApiService);
-  private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly fb = inject(NonNullableFormBuilder);
+
+  protected readonly roles = roles;
+  protected readonly nameFields = ['first_name', 'last_name'] as const;
+  protected readonly step = signal<'role' | 'details' | 'done'>('role');
   protected readonly pending = signal(false);
   protected readonly attempted = signal(false);
-  protected readonly mismatch = signal(false);
-  protected readonly rejected = signal<readonly string[]>([]);
+  protected readonly message = signal<Message | null>(null);
+  protected readonly visible = signal(false);
+  private readonly rejected = signal<Partial<Record<Field, Message>>>({});
   protected readonly form = this.fb.group({
+    account_type: this.fb.control<SignupRequest['account_type'] | ''>('', Validators.required),
     first_name: ['', [Validators.required, Validators.maxLength(100)]],
     last_name: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
+    phone: ['', Validators.maxLength(32)],
     password: ['', [Validators.required, Validators.minLength(8)]],
     password_confirmation: ['', Validators.required],
-    account_type: this.fb.control<SignupRequest['account_type']>('seeker'),
   });
 
   constructor() {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
-      this.rejected.set([]);
-      this.mismatch.set(false);
-    });
+    for (const field of Object.keys(this.form.controls) as Field[]) {
+      const changes: Observable<string> = this.form.controls[field].valueChanges;
+      changes.pipe(takeUntilDestroyed(this.destroy)).subscribe(() => {
+        this.rejected.update((errors) => {
+          const next = { ...errors };
+          delete next[field];
+          if (field === 'password') delete next.password_confirmation;
+          return next;
+        });
+      });
+    }
   }
 
-  protected invalid(field: keyof SignupRequest) {
-    return (
-      (this.attempted() && this.form.controls[field].invalid) || this.rejected().includes(field)
-    );
+  protected fieldError(field: Field): Message | null {
+    const server = this.rejected()[field];
+    if (server) return server;
+    const control = this.form.controls[field];
+    if (!control.touched && !this.attempted()) return null;
+
+    if (control.hasError('required')) {
+      if (field === 'account_type') return 'signupChooseRole';
+      if (field === 'first_name') return 'signupFirstRequired';
+      if (field === 'last_name') return 'signupLastRequired';
+      if (field === 'password_confirmation') return 'signupConfirmRequired';
+      if (field === 'password') return 'passwordRequired';
+      return 'emailInvalid';
+    }
+    if (field === 'email' && control.invalid) return 'emailInvalid';
+    if (field === 'password' && control.invalid) return 'passwordLength';
+    if (control.hasError('maxlength'))
+      return field === 'phone' ? 'signupPhoneLength' : 'signupNameLength';
+    if (field === 'password_confirmation' && control.value !== this.form.controls.password.value)
+      return 'passwordMismatch';
+    return null;
+  }
+
+  protected changeRole() {
+    this.attempted.set(false);
+    this.visible.set(false);
+    this.message.set(null);
+    this.step.set('role');
+    this.focus('h1');
   }
 
   protected submit() {
-    if (this.pending()) return;
+    if (this.pending() || this.step() === 'done') return;
+    this.message.set(null);
     this.attempted.set(true);
-    this.rejected.set([]);
-    const value = this.form.getRawValue();
-    const mismatch = value.password !== value.password_confirmation;
-    this.mismatch.set(mismatch);
-    const first_name = value.first_name.trim();
-    const last_name = value.last_name.trim();
-    this.form.patchValue({ first_name, last_name }, { emitEvent: false });
-    if (this.form.invalid || mismatch) {
-      this.feedback.show(mismatch ? 'passwordMismatch' : 'signupFields', 'error');
+    const accountType = this.form.controls.account_type.value;
+    if (!roles.some((role) => role.value === accountType) || !accountType) {
+      this.focus('[formControlName="account_type"]');
       return;
     }
+    if (this.step() === 'role') {
+      this.attempted.set(false);
+      this.step.set('details');
+      this.focus('h1');
+      return;
+    }
+
+    const value = this.form.getRawValue();
+    this.form.patchValue(
+      {
+        first_name: value.first_name.trim(),
+        last_name: value.last_name.trim(),
+        email: value.email.trim().toLowerCase(),
+        phone: value.phone.trim(),
+      },
+      { emitEvent: false },
+    );
+    if (
+      this.form.invalid ||
+      this.fieldError('password_confirmation') ||
+      Object.keys(this.rejected()).length
+    ) {
+      this.message.set('signupFields');
+      this.focus('[aria-invalid="true"]');
+      return;
+    }
+
+    const normalized = this.form.getRawValue();
+    const request: SignupRequest = {
+      account_type: accountType,
+      first_name: normalized.first_name,
+      last_name: normalized.last_name,
+      email: normalized.email,
+      phone: normalized.phone || null,
+      password: value.password,
+      password_confirmation: value.password_confirmation,
+    };
     this.pending.set(true);
     this.api
       .csrf()
       .pipe(
-        switchMap(() => this.api.register({ ...value, first_name, last_name })),
+        switchMap(() => this.api.register(request)),
         takeUntilDestroyed(this.destroy),
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
-        next: () => {
-          this.feedback.show('signupDone');
-          void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
+        next: (response) => {
+          if (response.status !== 201) {
+            this.message.set('signupStatusUnknown');
+            this.focus('#signup-status');
+            return;
+          }
+          this.form.reset();
+          this.visible.set(false);
+          this.step.set('done');
+          this.focus('h1');
         },
-        error: (error: unknown) => {
-          if (error instanceof HttpErrorResponse && error.status === 422) {
-            const fields: unknown = error.error?.errors;
-            if (fields && typeof fields === 'object') this.rejected.set(Object.keys(fields));
-            this.feedback.show('signupFields', 'error');
-          } else this.feedback.show(apiError(error), 'error');
-        },
+        error: (error: unknown) => this.handleError(error),
       });
+  }
+
+  private handleError(error: unknown) {
+    if (error instanceof HttpErrorResponse && error.status === 422) {
+      const fields: unknown = error.error?.errors;
+      const mapped: Partial<Record<Field, Message>> = {};
+      if (fields !== null && typeof fields === 'object') {
+        for (const field of Object.keys(this.form.controls) as Field[]) {
+          const messages: unknown = (fields as Record<string, unknown>)[field];
+          if (!Array.isArray(messages) || !messages.some((message) => typeof message === 'string'))
+            continue;
+          if (field === 'email' && messages.includes('The email has already been taken.'))
+            mapped.email = 'signupEmailTaken';
+          else if (
+            field === 'password' &&
+            messages.includes('The password field confirmation does not match.')
+          )
+            mapped.password_confirmation = 'passwordMismatch';
+          else
+            mapped[field] = field === 'password' ? 'signupPasswordRejected' : 'signupFieldRejected';
+        }
+      }
+      this.rejected.set(mapped);
+      if (mapped.account_type) {
+        this.form.controls.account_type.reset('', { emitEvent: false });
+        this.changeRole();
+        this.focus('[formControlName="account_type"]');
+      } else {
+        this.message.set(Object.keys(mapped).length ? 'signupFields' : 'invalid');
+        this.focus(Object.keys(mapped).length ? '[aria-invalid="true"]' : '#signup-status');
+      }
+      return;
+    }
+    const kind = apiError(error);
+    this.message.set(
+      kind === 'expired'
+        ? 'signupRetrySession'
+        : kind === 'guest'
+          ? 'signupSession'
+          : kind === 'network' || kind === 'unavailable'
+            ? 'signupStatusUnknown'
+            : kind,
+    );
+    this.focus('#signup-status');
+  }
+
+  private focus(selector: string) {
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus(), {
+      injector: this.injector,
+    });
   }
 }

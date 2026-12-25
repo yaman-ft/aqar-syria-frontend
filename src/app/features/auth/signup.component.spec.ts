@@ -1,67 +1,183 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Component } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
-import { vi } from 'vitest';
-import { Feedback } from '../../core/feedback/feedback.service';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { Locale } from '../../core/locale';
 import { SignupComponent } from './signup.component';
 
-@Component({ template: '' })
-class LoginStub {}
-
 describe('Marketplace signup', () => {
-  beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([{ path: 'auth/login', component: LoginStub }]),
-      ],
-    });
-  });
-  afterEach(() => TestBed.inject(HttpTestingController).verify());
+  let fixture: ComponentFixture<SignupComponent>;
+  let host: HTMLElement;
+  let http: HttpTestingController;
+  const password = ' fixture-password ';
+  const register = { method: 'POST', url: '/api/v1/register' };
+  const csrf = { method: 'GET', url: '/sanctum/csrf-cookie' };
 
-  async function fill(confirmation: string) {
-    const fixture = TestBed.createComponent(SignupComponent);
+  beforeEach(async () => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    fixture = TestBed.createComponent(SignupComponent);
+    host = fixture.nativeElement;
+    http = TestBed.inject(HttpTestingController);
     await fixture.whenStable();
-    const host = fixture.nativeElement as HTMLElement;
-    const values = {
-      first_name: ' Lina ',
-      last_name: 'Example',
-      email: 'lina@example.test',
-      password: 'fixture-password',
-      password_confirmation: confirmation,
-    };
-    for (const [field, value] of Object.entries(values)) {
-      const input = host.querySelector<HTMLInputElement>(`[formControlName="${field}"]`)!;
-      input.value = value;
-      input.dispatchEvent(new Event('input'));
-    }
+  });
+  afterEach(() => http.verify());
+
+  function submit() {
     host.querySelector('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
   }
 
-  it('blocks mismatched passwords without sending a registration request', async () => {
-    await fill('different-password');
-    TestBed.inject(HttpTestingController).expectNone('/sanctum/csrf-cookie');
-    expect(TestBed.inject(Feedback).notices()[0].message).toBe('passwordMismatch');
+  function fill(values: Record<string, string>) {
+    for (const [field, value] of Object.entries(values)) {
+      const input = host.querySelector<HTMLInputElement>(
+        `[name="${field}"], [formControlName="${field}"]`,
+      )!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+    }
+  }
+
+  async function details(role: 'seeker' | 'owner') {
+    host
+      .querySelectorAll<HTMLInputElement>('input[type="radio"]')
+      [role === 'seeker' ? 0 : 1].click();
+    submit();
+    await fixture.whenStable();
+    fill({
+      first_name: ' لينا ',
+      last_name: 'Example',
+      email: ' LINA@example.test ',
+      password,
+      password_confirmation: password,
+    });
+  }
+
+  it('requires a role and renders both languages', async () => {
+    submit();
+    await fixture.whenStable();
+    expect(host.textContent).toContain('يرجى اختيار نوع الحساب');
+    TestBed.inject(Locale).toggle();
+    await fixture.whenStable();
+    expect(host.textContent).toContain('I own a property');
+    expect(host.textContent).toContain('Choose an account type');
+    TestBed.inject(Locale).toggle();
+    http.expectNone(csrf);
   });
 
-  it('gets CSRF, registers once, and directs the user to login after confirmation', async () => {
-    await fill('fixture-password');
-    const http = TestBed.inject(HttpTestingController);
-    http.expectOne({ method: 'GET', url: '/sanctum/csrf-cookie' }).flush(null);
-    const registration = http.expectOne({ method: 'POST', url: '/api/v1/register' });
-    expect(registration.request.body).toEqual({
-      first_name: 'Lina',
-      last_name: 'Example',
-      email: 'lina@example.test',
-      password: 'fixture-password',
-      password_confirmation: 'fixture-password',
-      account_type: 'seeker',
+  it.each([
+    ['seeker', '', null],
+    ['owner', '+31 20 123 4567', '+31 20 123 4567'],
+  ] as const)(
+    'sends only the %s contract after CSRF and shows the login handoff',
+    async (role, input, phone) => {
+      await details(role);
+      fill({ phone: input });
+      submit();
+      submit();
+      http.expectNone(register);
+      http.expectOne(csrf).flush(null);
+      const req = http.expectOne(register);
+      expect(req.request.body).toEqual({
+        first_name: 'لينا',
+        last_name: 'Example',
+        email: 'lina@example.test',
+        phone,
+        password,
+        password_confirmation: password,
+        account_type: role,
+      });
+      expect(req.request.headers.get('Accept')).toBe('application/json');
+      submit();
+      http.expectNone(csrf);
+      req.flush(
+        { data: { id: 1, email_verified_at: null } },
+        { status: 201, statusText: 'Created' },
+      );
+      await fixture.whenStable();
+      expect(host.querySelector('h1')?.textContent).toContain('تم إنشاء حسابك بنجاح');
+      expect(host.querySelector('a[href="/auth/login"]')).not.toBeNull();
+      expect(host.querySelector('input[type="password"]')).toBeNull();
+    },
+  );
+
+  it('blocks empty names, invalid email and short or mismatched passwords', async () => {
+    await details('seeker');
+    fill({
+      first_name: '  ',
+      email: 'invalid',
+      password: 'short',
+      password_confirmation: 'different',
     });
-    registration.flush({ data: { id: 1 } }, { status: 201, statusText: 'Created' });
-    await vi.waitFor(() => expect(TestBed.inject(Router).url).toBe('/auth/login'));
-    expect(TestBed.inject(Feedback).notices()[0].message).toBe('signupDone');
+    submit();
+    await fixture.whenStable();
+    expect(host.textContent).toContain('يرجى إدخال الاسم الأول');
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('emailInvalid'));
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('passwordLength'));
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('passwordMismatch'));
+    http.expectNone(csrf);
+  });
+
+  it('localizes field errors and clears only the edited field', async () => {
+    await details('owner');
+    submit();
+    http.expectOne(csrf).flush(null);
+    http.expectOne(register).flush(
+      {
+        errors: {
+          email: ['The email has already been taken.'],
+          first_name: ['The first name field must be a string.'],
+          password: ['Private internal text'],
+        },
+      },
+      { status: 422, statusText: 'Unprocessable Content' },
+    );
+    await fixture.whenStable();
+    expect(host.textContent).toContain('البريد الإلكتروني مستخدم بالفعل');
+    expect(host.textContent).not.toContain('Private internal text');
+    fill({ email: 'other@example.test' });
+    await fixture.whenStable();
+    expect(host.querySelector('[formControlName="email"]')?.getAttribute('aria-invalid')).toBe(
+      'false',
+    );
+    expect(host.querySelector('[name="first_name"]')?.getAttribute('aria-invalid')).toBe('true');
+  });
+
+  it('starts fresh CSRF only after the user retries a 419', async () => {
+    await details('seeker');
+    submit();
+    http.expectOne(csrf).flush(null);
+    http.expectOne(register).flush({}, { status: 419, statusText: 'Page Expired' });
+    await fixture.whenStable();
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('signupRetrySession'));
+    http.expectNone(csrf);
+    submit();
+    http.expectOne(csrf).flush(null);
+    http.expectOne(register).flush({}, { status: 429, statusText: 'Too Many Requests' });
+    await fixture.whenStable();
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('limited'));
+  });
+
+  it('requires HTTP 201 before showing the account-created step', async () => {
+    await details('seeker');
+    submit();
+    http.expectOne(csrf).flush(null);
+    http.expectOne(register).flush({});
+    await fixture.whenStable();
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('signupStatusUnknown'));
+    expect(host.querySelector('input[type="password"]')).not.toBeNull();
+  });
+
+  it.each([0, 500, 502, 503])('does not retry an ambiguous failure (%s)', async (status) => {
+    await details('owner');
+    submit();
+    http.expectOne(csrf).flush(null);
+    const request = http.expectOne(register);
+    if (status === 0) request.error(new ProgressEvent('error'));
+    else request.flush({}, { status, statusText: 'Unavailable' });
+    await fixture.whenStable();
+    expect(host.textContent).toContain(TestBed.inject(Locale).t('signupStatusUnknown'));
+    http.expectNone(csrf);
+    http.expectNone(register);
   });
 });

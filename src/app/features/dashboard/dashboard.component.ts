@@ -1,6 +1,6 @@
 import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,7 +9,7 @@ import { Feedback } from '../../core/feedback/feedback.service';
 import { VerificationPanel } from './verification-panel';
 
 @Component({
-  imports: [VerificationPanel],
+  imports: [VerificationPanel, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })

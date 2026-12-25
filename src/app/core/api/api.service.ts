@@ -9,6 +9,7 @@ export interface SignupRequest {
   first_name: string;
   last_name: string;
   email: string;
+  phone?: string | null;
   password: string;
   password_confirmation: string;
   account_type: 'seeker' | 'owner';
@@ -25,7 +26,10 @@ export class ApiService {
     return this.http.post<Envelope<User>>('/api/v1/login', { email, password }, options);
   }
   register(data: SignupRequest) {
-    return this.http.post<Envelope<User>>('/api/v1/register', data, options);
+    return this.http.post<Envelope<User>>('/api/v1/register', data, {
+      ...options,
+      observe: 'response',
+    });
   }
   logout() {
     return this.http.post('/api/v1/logout', {}, options);

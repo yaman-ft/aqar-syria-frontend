@@ -18,9 +18,21 @@
       {{ locale.t('logout') }}
     </button>
   </header>
-  @if (auth.user()) {
+  @if (auth.user(); as user) {
     <div class="card account-status">
-      <app-verification-panel />
+      <app-verification-panel (check)="refresh()" />
+      @if (auth.marketplaceEligible()) {
+        <div class="flex flex-wrap gap-3 mt-4">
+          @if (user.authorization_roles.includes('property_seeker')) {
+            <a class="button secondary" routerLink="/listings">{{ locale.t('browse') }}</a>
+          }
+          @if (user.authorization_roles.includes('property_owner')) {
+            <a class="button secondary" routerLink="/" fragment="advertise">{{
+              locale.t('signupOwnerNext')
+            }}</a>
+          }
+        </div>
+      }
       @if (auth.context(); as context) {
         <p class="mt-4">
           {{ locale.t('organization') }} ·

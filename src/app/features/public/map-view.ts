@@ -3,13 +3,13 @@ import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
   combineLatest,
-  debounceTime,
   distinctUntilChanged,
   map,
   of,
   startWith,
   Subject,
   switchMap,
+  timer,
 } from 'rxjs';
 import { Locale } from '../../core/locale';
 import { LoadingIndicator } from '../../shared/loading-indicator';
@@ -61,14 +61,16 @@ export class MapView {
   protected readonly currencies = toSignal(readState(this.api.currencies), { requireSync: true });
   protected readonly result = toSignal(
     combineLatest([
-      toObservable(this.area).pipe(debounceTime(180), distinctUntilChanged(sameBounds)),
+      toObservable(this.area).pipe(distinctUntilChanged(sameBounds)),
       toObservable(this.query).pipe(
         distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       ),
       this.retry.pipe(startWith(undefined)),
     ]).pipe(
       switchMap(([bounds, query]) =>
-        bounds && !this.invalid() ? readState(this.api.markers(query, bounds)) : of(null),
+        bounds && !this.invalid()
+          ? readState(timer(180).pipe(switchMap(() => this.api.markers(query, bounds))))
+          : of(null),
       ),
     ),
     { initialValue: null },

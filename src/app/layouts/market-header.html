@@ -1,5 +1,5 @@
 <a class="skip" href="#main-content">{{ locale.t('skip') }}</a>
-<header [class.scrolled]="scrolled()" [class.menu-open]="expanded()">
+<header [class.scrolled]="scrolled() && !compact()" [class.menu-open]="expanded()">
   <div class="market-container header-row">
     <a class="brand" routerLink="/" (click)="expanded.set(false)"><app-brand-logo /></a>
     @if (!compact()) {
@@ -11,6 +11,7 @@
         [attr.aria-label]="locale.t('menu')"
         [attr.aria-expanded]="expanded()"
         (click)="expanded.update((value) => !value)"
+        (keydown.escape)="expanded.set(false)"
       >
         <span class="pi pi-bars" aria-hidden="true"></span
         ><span class="menu-label">{{ locale.t('menu') }}</span>

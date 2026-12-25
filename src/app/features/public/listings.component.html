@@ -32,7 +32,14 @@
           >{{ locale.t('sort') }}
           <select #ordering [value]="state().sort" (change)="sort(ordering.value)">
             @for (option of sortOptions; track option) {
-              <option [value]="option">{{ locale.t(option) }}</option>
+              <option
+                [value]="option"
+                [disabled]="
+                  option.startsWith('price_') && !priceSortable() && state().sort !== option
+                "
+              >
+                {{ locale.t(option) }}
+              </option>
             }
           </select>
         </label>

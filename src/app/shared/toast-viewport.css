@@ -11,7 +11,6 @@
 .toast {
   --tone: var(--primary);
   --wash: var(--mist);
-  pointer-events: auto;
   display: grid;
   grid-template-columns: 34px minmax(0, 1fr) 44px;
   align-items: start;
@@ -41,6 +40,7 @@
   color: var(--secondary-text);
 }
 .toast button {
+  pointer-events: auto;
   width: 44px;
   height: 44px;
   border-radius: 8px;

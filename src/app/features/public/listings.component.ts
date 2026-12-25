@@ -11,7 +11,14 @@ import { MarketApi } from './market-api';
 import { catalogName } from './market.models';
 import { readState } from './read-state';
 import { SearchForm } from './search-form';
-import { readSearch, searchError, searchQuery, SearchState, sortOptions } from './search-state';
+import {
+  hasPriceContext,
+  readSearch,
+  searchError,
+  searchQuery,
+  SearchState,
+  sortOptions,
+} from './search-state';
 
 const chipKeys = {
   purpose: 'purpose',
@@ -47,6 +54,7 @@ export class ListingsComponent {
   protected readonly mapQuery = computed(() => searchQuery(this.state(), 'map'));
   protected readonly invalid = computed(() => searchError(this.state()));
   protected readonly sortOptions = sortOptions;
+  protected readonly priceSortable = computed(() => hasPriceContext(this.state()));
   protected readonly chips = computed(() => {
     const current = this.state();
     const catalog = this.catalog();
@@ -112,7 +120,8 @@ export class ListingsComponent {
   }
   protected sort(value: string) {
     const sort = sortOptions.find((item) => item === value);
-    if (sort) this.update({ ...this.state(), sort, page: 1 });
+    if (sort && (!sort.startsWith('price_') || this.priceSortable()))
+      this.update({ ...this.state(), sort, page: 1 });
   }
   protected remove(key: keyof typeof chipKeys) {
     const query = searchQuery(this.state());
@@ -121,7 +130,13 @@ export class ListingsComponent {
     delete query['page'];
     if (key === 'property_type_id') delete query['attributes'];
     if (key === 'purpose') delete query['rental_period'];
-    this.update(readSearch(convertToParamMap(query)));
+    const next = readSearch(convertToParamMap(query));
+    if (!hasPriceContext(next)) {
+      next.min_price = '';
+      next.max_price = '';
+      if (next.sort.startsWith('price_')) next.sort = 'newest';
+    }
+    this.update(next);
   }
   protected open(dialog: HTMLDialogElement) {
     this.mobile.set(true);

@@ -1,4 +1,4 @@
-<div class="market-container section detail">
+<div class="market-container section detail" (document:visibilitychange)="revalidate()">
   <nav class="crumbs" [attr.aria-label]="locale.t('breadcrumbs')">
     <a routerLink="/">{{ locale.t('home') }}</a><span aria-hidden="true">/</span
     ><a routerLink="/listings" [queryParams]="query()">{{ locale.t('listings') }}</a
@@ -63,11 +63,7 @@
             }
           </dl>
         </section>
-        @if (
-          item.public_latitude !== undefined &&
-          item.public_longitude !== undefined &&
-          item.location_id
-        ) {
+        @if (hasApproximateLocation() && item.location_id) {
           <section class="card mt-5">
             <h2>{{ locale.t('approx') }}</h2>
             <p class="muted my-2">{{ locale.t('approxText') }}</p>
@@ -81,7 +77,7 @@
         }
       </div>
       <aside class="card summary">
-        <p class="price">
+        <p class="price market-price">
           <bdi>{{ format(item.price, locale.current()) }}</bdi>
           @if (currency(); as money) {
             <bdi class="unit">{{ money.code }}</bdi>
@@ -138,7 +134,7 @@
           <app-request-feedback
             [message]="result.error"
             [canRetry]="true"
-            (retry)="refresh.next()"
+            (retry)="refresh.next('retry')"
           />
         }
       }

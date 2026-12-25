@@ -94,6 +94,16 @@ export interface Bounds {
 export const slugPattern = /^[a-z0-9-]{1,160}$/;
 export const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
+export function publicCoordinate(value: unknown, limit: number): number {
+  const coordinate =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^-?\d{1,3}(?:\.\d{1,12})?$/.test(value)
+        ? Number(value)
+        : NaN;
+  return Math.abs(coordinate) <= limit ? coordinate : NaN;
+}
+
 export function mediaPath(slug: string, media: ListingMedia, variant: 'thumbnail' | 'display') {
   if (!slugPattern.test(slug) || !uuidPattern.test(media.id)) return null;
   const path = variant === 'thumbnail' ? media.thumbnail_url : media.url;

@@ -4,13 +4,13 @@
   inset-block-start: 0;
   z-index: var(--header-layer);
 }
+:host(.account-header) {
+  position: relative;
+}
 header {
   inline-size: 100%;
   margin-inline: auto;
   background-color: transparent;
-  /* border: 1px solid transparent; */
-  /* border-block-end-color: var(--border); */
-  /* box-shadow: 0 3px 22px rgb(15 23 42 / 4%); */
   transition:
     inline-size 0.32s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.28s,
@@ -22,7 +22,7 @@ header {
 header.scrolled {
   inline-size: calc(100% - clamp(12px, 5vw, 100px));
   transform: translateY(6px);
-  background-color: rgba(255, 255, 255, 0.481);
+  background-color: rgb(255 255 255 / 92%);
   backdrop-filter: blur(14px) saturate(135%);
   border-color: var(--border);
   border-radius: 17px;
@@ -161,7 +161,6 @@ nav .add-link:hover {
 }
 @media (max-width: 600px) {
   .header-row {
-    width: calc(100% - 16px);
     gap: 0.25rem;
   }
   .brand {
@@ -173,12 +172,19 @@ nav .add-link:hover {
   .signup-link {
     padding-inline: 0.35rem;
   }
+  .account,
+  .signup-link {
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
+  }
   .actions {
+    min-inline-size: 0;
     gap: 0.28rem;
     font-size: 0.78rem;
   }
   .language {
-    min-width: 32px;
+    flex: 0 0 32px;
     justify-content: center;
   }
   .language span[lang] {

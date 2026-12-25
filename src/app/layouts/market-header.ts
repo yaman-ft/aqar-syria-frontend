@@ -10,6 +10,7 @@ import { BrandLogo } from '../shared/brand-logo';
   imports: [RouterLink, RouterLinkActive, BrandLogo],
   templateUrl: './market-header.html',
   styleUrl: './market-header.css',
+  host: { '[class.account-header]': 'compact()' },
 })
 export class MarketHeader {
   protected readonly locale = inject(Locale);

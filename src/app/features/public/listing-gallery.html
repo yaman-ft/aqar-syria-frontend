@@ -4,6 +4,7 @@
       class="gallery-main media-fallback"
       (pointerdown)="pointerStart($event)"
       (pointerup)="pointerEnd($event)"
+      (pointercancel)="cancelPointer($event)"
     >
       @if (failures().has(photo.display)) {
         <span>{{ locale.t('noImage') }}</span>
@@ -17,7 +18,7 @@
           decoding="async"
           (error)="failed(photo.display)"
         />
-        <button type="button" class="button secondary enlarge" (click)="full.showModal()">
+        <button type="button" class="button secondary enlarge" (click)="enlarge($event, full)">
           <i class="pi pi-expand" aria-hidden="true"></i>{{ locale.t('enlarge') }}
         </button>
       }
@@ -36,7 +37,7 @@
       >
         {{ locale.t('prev') }}
       </button>
-      <span aria-live="polite">{{ index() + 1 }} / {{ items().length }}</span>
+      <bdi dir="ltr" aria-live="polite">{{ index() + 1 }} / {{ items().length }}</bdi>
       <button
         class="button secondary"
         type="button"
@@ -86,7 +87,7 @@
 >
   <div class="flex flex-wrap justify-between items-center gap-3 mb-3">
     <h2 id="gallery-title">{{ locale.t('photos') }}</h2>
-    <button class="button secondary" type="button" (click)="full.close()">
+    <button class="button secondary" type="button" autofocus (click)="full.close()">
       {{ locale.t('close') }}
     </button>
   </div>
@@ -99,6 +100,9 @@
         [alt]="photo.item.alt_text || title()"
         width="960"
         height="640"
+        (pointerdown)="pointerStart($event)"
+        (pointerup)="pointerEnd($event)"
+        (pointercancel)="cancelPointer($event)"
         (error)="failed(photo.display)"
       />
     }
@@ -111,7 +115,7 @@
       >
         {{ locale.t('prev') }}
       </button>
-      <span aria-live="polite">{{ index() + 1 }} / {{ items().length }}</span>
+      <bdi dir="ltr" aria-live="polite">{{ index() + 1 }} / {{ items().length }}</bdi>
       <button
         class="button secondary"
         type="button"
