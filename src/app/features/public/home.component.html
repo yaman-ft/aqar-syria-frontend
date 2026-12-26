@@ -1,6 +1,6 @@
 <section class="hero">
   <img
-    class="hero-photo animated-photo"
+    class="hero-photo"
     src="/market-architecture-1600.jpg"
     srcset="/market-architecture-900.jpg 900w, /market-architecture-1600.jpg 1600w"
     sizes="100vw"
@@ -9,73 +9,21 @@
     fetchpriority="high"
     alt=""
   />
-  <div class="ambient-layer hero-ambient" aria-hidden="true"></div>
   <div class="market-container hero-content">
-    <p class="hero-label">{{ locale.t('offers') }}</p>
-    <h1>{{ locale.t('marketTitle') }}</h1>
-    <p class="hero-copy">{{ locale.t('homeText') }}</p>
+    <h1>
+      {{ locale.t('heroHeading') }} <em>{{ locale.t('syria') }}</em>
+    </h1>
+    <p class="hero-copy">{{ locale.t('heroIntro') }}</p>
+    <app-hero-search (apply)="search($event)" />
   </div>
 </section>
-<div class="market-container home-search">
-  <app-search-form
-    class="card search-card"
-    [compact]="true"
-    [state]="initial"
-    (apply)="search($event)"
-  />
-</div>
-<nav class="market-container quick-routes" [attr.aria-label]="locale.t('navigation')">
-  <a routerLink="/listings" [queryParams]="{ purpose: 'sale' }"
-    ><i class="pi pi-home" aria-hidden="true"></i>{{ locale.t('sale') }}</a
-  >
-  <a routerLink="/listings" [queryParams]="{ purpose: 'rent' }"
-    ><i class="pi pi-building" aria-hidden="true"></i>{{ locale.t('rent') }}</a
-  >
-  <a routerLink="/map"><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('discover') }}</a>
-</nav>
-<section class="market-container section categories">
-  <div class="section-heading">
-    <h2>{{ locale.t('categories') }}</h2>
-    <a class="text-link" routerLink="/listings"
-      >{{ locale.t('browse') }} <i class="pi pi-arrow-up-right" aria-hidden="true"></i
-    ></a>
-  </div>
-  @let typesState = types();
-  @switch (typesState.kind) {
-    @case ('loading') {
-      <app-loading-indicator />
-    }
-    @case ('error') {
-      <app-request-feedback [message]="typesState.error" />
-    }
-    @case ('ready') {
-      <div class="type-grid">
-        @for (type of typesState.value.slice(0, 8); track type.id) {
-          <a class="category" routerLink="/listings" [queryParams]="{ property_type_id: type.id }">
-            <span
-              class="category-icon pi"
-              [class.pi-building]="type.code === 'apartment'"
-              [class.pi-home]="type.code === 'house' || type.code === 'villa'"
-              [class.pi-th-large]="!['apartment', 'house', 'villa'].includes(type.code)"
-              aria-hidden="true"
-            ></span>
-            <bdi>{{ name(type, locale.current()) }}</bdi><i
-              class="pi pi-arrow-up-right category-arrow"
-              aria-hidden="true"
-            ></i>
-          </a>
-        } @empty {
-          <p class="muted">{{ locale.t('noCategories') }}</p>
-        }
-      </div>
-    }
-  }
-</section>
+<app-platform-features />
+@let typesState = types();
 <section class="latest section">
   <div class="market-container">
     <div class="section-heading">
       <h2>{{ locale.t('latest') }}</h2>
-      <a class="button secondary" routerLink="/listings">{{ locale.t('browse') }}</a>
+      <a class="text-link" routerLink="/listings">{{ locale.t('browse') }}</a>
     </div>
     @let result = latest();
     @switch (result.kind) {
@@ -116,28 +64,39 @@
     }
   </div>
 </section>
-<section class="market-container section">
+<app-governorate-carousel />
+<section class="market-container section categories">
   <div class="section-heading">
-    <h2>{{ locale.t('locations') }}</h2>
-    <a class="text-link" routerLink="/map">{{ locale.t('map') }}</a>
+    <h2>{{ locale.t('categories') }}</h2>
+    <a class="text-link" routerLink="/listings"
+      >{{ locale.t('browse') }} <i class="pi pi-arrow-up-right" aria-hidden="true"></i
+    ></a>
   </div>
-  @let placeState = locations();
-  @switch (placeState.kind) {
+  @switch (typesState.kind) {
     @case ('loading') {
       <app-loading-indicator />
     }
     @case ('error') {
-      <app-request-feedback [message]="placeState.error" />
+      <app-request-feedback [message]="typesState.error" />
     }
     @case ('ready') {
-      <div class="place-grid">
-        @for (place of placeState.value.slice(0, 8); track place.id) {
-          <a class="place" routerLink="/listings" [queryParams]="{ 'location_ids[]': place.id }"
-            ><i class="pi pi-map-marker" aria-hidden="true"></i
-            ><bdi>{{ name(place, locale.current()) }}</bdi></a
-          >
+      <div class="type-grid">
+        @for (type of typesState.value.slice(0, 8); track type.id) {
+          <a class="category" routerLink="/listings" [queryParams]="{ property_type_id: type.id }">
+            <span
+              class="category-icon pi"
+              [class.pi-building]="type.code === 'apartment'"
+              [class.pi-home]="type.code === 'house' || type.code === 'villa'"
+              [class.pi-th-large]="!['apartment', 'house', 'villa'].includes(type.code)"
+              aria-hidden="true"
+            ></span>
+            <bdi>{{ name(type, locale.current()) }}</bdi><i
+              class="pi pi-arrow-up-right category-arrow"
+              aria-hidden="true"
+            ></i>
+          </a>
         } @empty {
-          <p class="muted">{{ locale.t('noLocations') }}</p>
+          <p class="muted">{{ locale.t('noCategories') }}</p>
         }
       </div>
     }

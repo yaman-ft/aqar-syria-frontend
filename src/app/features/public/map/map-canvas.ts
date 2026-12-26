@@ -33,6 +33,8 @@ const syriaCenter: [number, number] = [35, 38.3];
 export class MapCanvas {
   readonly pins = input.required<readonly MapPin[]>();
   readonly selectedId = input<number | null>(null);
+  readonly initialCenter = input<readonly [number, number] | null>(null);
+  readonly focusRegion = input<string | null>(null);
   readonly viewport = output<Bounds>();
   readonly selected = output<number>();
   readonly grouped = output<number[]>();
@@ -48,27 +50,41 @@ export class MapCanvas {
   private readonly zoomLevel = signal(7);
   private map?: LeafletMap;
   private markers?: LayerGroup;
+  private framedRegion = '';
 
   constructor() {
     afterNextRender(() => {
       void this.mount();
     });
     effect(() => this.draw(this.library(), this.pins(), this.selectedId(), this.zoomLevel()));
+    effect(() => {
+      const region = this.focusRegion();
+      if (region === '') this.framedRegion = '';
+      if (!region || this.framedRegion === region || !this.library() || !this.pins().length) return;
+      this.framedRegion = region;
+      this.fit(11);
+    });
   }
 
   protected zoom(delta: number) {
     if (this.map) this.map.setZoom(this.map.getZoom() + delta);
   }
   protected reset() {
-    if (this.map) this.map.setView(syriaCenter, this.map.getSize().x < 480 ? 6 : 7);
+    if (!this.map) return;
+    const center = this.initialCenter();
+    this.map.setView(
+      center ? [center[0], center[1]] : syriaCenter,
+      center ? 11 : this.map.getSize().x < 480 ? 6 : 7,
+    );
   }
-  protected fit() {
+  protected fit(maxZoom = 14) {
     const map = this.map;
     const library = this.library();
     if (!map || !library || !this.pins().length) return;
     map.fitBounds(library.latLngBounds(this.pins().map((pin) => [pin.latitude, pin.longitude])), {
       padding: [48, 48],
-      maxZoom: 14,
+      maxZoom,
+      animate: false,
     });
   }
 
@@ -144,6 +160,11 @@ export class MapCanvas {
           scrollWheelZoom: false,
         })
         .setView(syriaCenter, node.clientWidth < 480 ? 6 : 7);
+      const center = this.initialCenter();
+      if (center) {
+        const [latitude, longitude] = center;
+        map.setView([latitude, longitude], 11);
+      }
       this.map = map;
       this.markers = leaflet.layerGroup().addTo(map);
       const provider = this.document.querySelector<HTMLMetaElement>(

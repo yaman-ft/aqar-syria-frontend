@@ -23,31 +23,31 @@
         </button>
       }
     </div>
-    <div
-      class="gallery-control"
-      role="group"
-      [attr.aria-label]="locale.t('photos')"
-      (keydown)="keyboard($event)"
-    >
-      <button
-        class="button secondary"
-        type="button"
-        [disabled]="items().length < 2"
-        (click)="step(-1)"
-      >
-        {{ locale.t('prev') }}
-      </button>
-      <bdi dir="ltr" aria-live="polite">{{ index() + 1 }} / {{ items().length }}</bdi>
-      <button
-        class="button secondary"
-        type="button"
-        [disabled]="items().length < 2"
-        (click)="step(1)"
-      >
-        {{ locale.t('next') }}
-      </button>
-    </div>
     @if (items().length > 1) {
+      <div
+        class="gallery-control"
+        role="group"
+        [attr.aria-label]="locale.t('photos')"
+        (keydown)="keyboard($event)"
+      >
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="items().length < 2"
+          (click)="step(-1)"
+        >
+          {{ locale.t('prev') }}
+        </button>
+        <bdi dir="ltr" aria-live="polite">{{ index() + 1 }} / {{ items().length }}</bdi>
+        <button
+          class="button secondary"
+          type="button"
+          [disabled]="items().length < 2"
+          (click)="step(1)"
+        >
+          {{ locale.t('next') }}
+        </button>
+      </div>
       <div class="thumbs">
         @for (image of items(); track image.item.id; let i = $index) {
           <button

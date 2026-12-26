@@ -5,6 +5,7 @@ import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
+import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { Locale } from '../../core/locale';
 import { Feedback } from '../../core/feedback/feedback.service';
 import { BrandLogo } from '../../shared/brand-logo';
@@ -17,6 +18,7 @@ import { BrandLogo } from '../../shared/brand-logo';
 export class LoginComponent {
   protected readonly locale = inject(Locale);
   private readonly auth = inject(AuthService);
+  private readonly permissions = inject(AuthPermissions);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   protected readonly form = new FormGroup({
@@ -49,8 +51,15 @@ export class LoginComponent {
         next: (user) => {
           if (user) {
             this.feedback.show('signedIn', 'success');
-            void this.router.navigateByUrl('/dashboard');
-          } else this.feedback.show('guest', 'error');
+            void this.router.navigateByUrl(this.permissions.landing());
+          } else {
+            const kind = this.auth.state().kind;
+            if (kind === 'unavailable' || kind === 'forbidden') {
+              void this.router.navigateByUrl(
+                kind === 'unavailable' ? '/service-unavailable' : '/forbidden',
+              );
+            } else this.feedback.show('guest', 'error');
+          }
         },
         error: (error) => this.feedback.show(apiError(error), 'error'),
       });

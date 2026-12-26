@@ -5,21 +5,39 @@
     ><span aria-hidden="true">/</span><span>{{ locale.t('details') }}</span>
   </nav>
   @if (listing(); as item) {
-    <header class="detail-title">
-      <p class="eyebrow">
-        {{ locale.t(item.purpose === 'rent' ? 'rentTag' : 'saleTag') }}
-        @if (type()) {
-          · <bdi>{{ type() }}</bdi>
-        }
-      </p>
-      <h1 dir="auto">{{ item.title }}</h1>
-      @if (place(); as location) {
-        <p class="muted">
-          <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
-        </p>
-      }
-    </header>
     <div class="detail-grid">
+      <aside class="card summary">
+        <header class="detail-title">
+          <p class="eyebrow">
+            {{ locale.t(item.purpose === 'rent' ? 'rentTag' : 'saleTag') }}
+            @if (type()) {
+              · <bdi>{{ type() }}</bdi>
+            }
+          </p>
+          <h1 dir="auto">{{ item.title }}</h1>
+          @if (place(); as location) {
+            <p class="muted">
+              <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
+            </p>
+          }
+        </header>
+        <p class="price market-price">
+          <bdi>{{ format(item.price, locale.current()) }}</bdi>
+          @if (currency(); as money) {
+            <bdi class="unit">{{ money.code }}</bdi>
+          }
+          @if (item.rental_period; as period) {
+            <bdi class="unit">/ {{ period }}</bdi>
+          }
+        </p>
+        @if (item.is_negotiable) {
+          <p class="muted">{{ locale.t('negotiable') }}</p>
+        }
+        <div class="flex flex-wrap gap-2 mt-4">
+          <app-contact-action [listingId]="item.id" />
+          <app-favorite-action [listingId]="item.id" [title]="item.title" />
+        </div>
+      </aside>
       <div>
         <app-listing-gallery [media]="item.media ?? []" [slug]="item.slug" [title]="item.title" />
         <section class="card mt-5">
@@ -63,38 +81,26 @@
             }
           </dl>
         </section>
-        @if (hasApproximateLocation() && item.location_id) {
+        @if (approximateCenter(); as center) {
           <section class="card mt-5">
             <h2>{{ locale.t('approx') }}</h2>
             <p class="muted my-2">{{ locale.t('approxText') }}</p>
-            <a
-              class="button secondary"
-              routerLink="/map"
-              [queryParams]="{ 'location_ids[]': item.location_id }"
-              ><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('map') }}</a
-            >
+            @defer (on interaction(showMap)) {
+              <app-map-canvas [pins]="detailPins()" [initialCenter]="center" />
+            } @placeholder {
+              <button #showMap type="button" class="button secondary">{{ locale.t('map') }}</button>
+            }
+            @if (item.location_id) {
+              <a
+                class="text-link inline-flex mt-3"
+                routerLink="/map"
+                [queryParams]="{ 'location_ids[]': item.location_id }"
+                ><i class="pi pi-map" aria-hidden="true"></i>{{ locale.t('browseMap') }}</a
+              >
+            }
           </section>
         }
       </div>
-      <aside class="card summary">
-        <p class="price market-price">
-          <bdi>{{ format(item.price, locale.current()) }}</bdi>
-          @if (currency(); as money) {
-            <bdi class="unit">{{ money.code }}</bdi>
-          }
-        </p>
-        @if (item.is_negotiable) {
-          <p class="muted">{{ locale.t('negotiable') }}</p>
-        }
-        <div class="future">
-          <h2>{{ locale.t('contact') }}</h2>
-          <p class="muted">{{ locale.t('later') }}</p>
-          <details>
-            <summary>{{ locale.t('save') }} · {{ locale.t('report') }}</summary>
-            <p class="muted">{{ locale.t('later') }}</p>
-          </details>
-        </div>
-      </aside>
     </div>
     @if (related().length) {
       @let labels = catalog();

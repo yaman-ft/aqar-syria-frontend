@@ -1,5 +1,5 @@
 <a class="skip" href="#main-content">{{ locale.t('skip') }}</a>
-<header [class.scrolled]="scrolled() && !compact()" [class.menu-open]="expanded()">
+<header [class.menu-open]="expanded()">
   <div class="market-container header-row">
     <a class="brand" routerLink="/" (click)="expanded.set(false)"><app-brand-logo /></a>
     @if (!compact()) {
@@ -33,32 +33,6 @@
         <a
           routerLink="/listings"
           routerLinkActive="current"
-          [routerLinkActiveOptions]="{
-            paths: 'exact',
-            queryParams: 'exact',
-            matrixParams: 'ignored',
-            fragment: 'ignored',
-          }"
-          [queryParams]="{ purpose: 'sale' }"
-          (click)="expanded.set(false)"
-          >{{ locale.t('sale') }}</a
-        >
-        <a
-          routerLink="/listings"
-          routerLinkActive="current"
-          [routerLinkActiveOptions]="{
-            paths: 'exact',
-            queryParams: 'exact',
-            matrixParams: 'ignored',
-            fragment: 'ignored',
-          }"
-          [queryParams]="{ purpose: 'rent' }"
-          (click)="expanded.set(false)"
-          >{{ locale.t('rent') }}</a
-        >
-        <a
-          routerLink="/listings"
-          routerLinkActive="current"
           [routerLinkActiveOptions]="{ exact: true }"
           (click)="expanded.set(false)"
           >{{ locale.t('listings') }}</a
@@ -70,9 +44,18 @@
           (click)="expanded.set(false)"
           >{{ locale.t('map') }}</a
         >
-        <a class="add-link" routerLink="/" fragment="advertise" (click)="expanded.set(false)">{{
-          locale.t('add')
-        }}</a>
+        <a
+          routerLink="/about-us"
+          routerLinkActive="current"
+          [routerLinkActiveOptions]="{
+            paths: 'exact',
+            queryParams: 'exact',
+            matrixParams: 'ignored',
+            fragment: 'ignored',
+          }"
+          (click)="expanded.set(false)"
+          >{{ locale.t('Aboutus') }}</a
+        >
       </nav>
     }
     <div class="actions">
@@ -90,9 +73,35 @@
         }
       </button>
       @if (auth.user()) {
-        <a class="account" routerLink="/dashboard" (click)="expanded.set(false)">{{
-          locale.t('dashboard')
+        @if (permissions.has('listing_favorites')) {
+          <a
+            class="header-icon"
+            routerLink="/account/favorites"
+            [attr.aria-label]="locale.t('favorites')"
+            (click)="expanded.set(false)"
+          >
+            <i class="pi pi-heart" aria-hidden="true"></i>
+          </a>
+        }
+        @if (auth.marketplaceEligible()) {
+          <a
+            class="header-icon"
+            routerLink="/account/notifications"
+            [attr.aria-label]="locale.t('notifications')"
+            (click)="expanded.set(false)"
+          >
+            <i class="pi pi-bell" aria-hidden="true"></i>
+          </a>
+        }
+        <a class="account" [routerLink]="permissions.landing()" (click)="expanded.set(false)">{{
+          locale.t(auth.state().kind === 'unverified' ? 'verificationPending' : 'dashboard')
         }}</a>
+      } @else if (auth.state().kind === 'initializing') {
+        <span class="session-placeholder" role="status"
+          ><span class="sr-only">{{ locale.t('loading') }}</span></span
+        >
+      } @else if (auth.state().kind === 'unavailable') {
+        <a class="account" routerLink="/service-unavailable">{{ locale.t('retry') }}</a>
       } @else {
         <a
           class="account"

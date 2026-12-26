@@ -14,12 +14,11 @@ Reviewed Laravel routing, OpenAPI contracts, controllers, resources, middleware,
 
 ## Sessions and permissions
 
-- Marketplace login signs out the current device on the web guard and logs in the active user. Laravel rotates the session and CSRF token. A marketplace login does not establish a valid panel marker.
-- Filament login uses the same web guard and records the user ID and current session ID after successful panel authentication. If the cookie scope is shared, Angular may see that account on the next `/me` request. Sanctum separately requires a stateful request with a session. The branch enables `statefulApi()` in `bootstrap/app.php` and uses Sanctum defaults with environment configuration; it has no checked-in `config/sanctum.php`. Session storage defaults to database.
-- Both Angular logout and Filament 5.12.7's logout invalidate the Laravel session and regenerate the CSRF token. With a shared cookie, either logout affects both surfaces. A rotated session ID also invalidates the previous panel marker, even when the new session still has a marketplace user.
-- Panel requests reload the user and require an active, verified website administrator with both platform access permissions and the matching panel marker. Attachments also require TOTP enrollment when MFA is mandatory. Production or `ADMIN_REQUIRE_MFA=true` requires MFA.
-- Suspending a marketplace account removes its stored database sessions and remember token. The active-account middleware also invalidates a surviving session on the next protected request and returns 403. An absent session returns 401. Angular refreshes on protected navigation and window focus, stores session state only in memory and clears state on a failed account check or logout.
-- `spa.auth` requires a stateful web session and active account. `marketplace.auth` adds email verification. Organization context is a server-side preference scoped to the current account and revalidated against active membership. Roles and context inform UI only. Laravel enforces explicit employee grants and property/listing assignments on each protected action. Revoked platform rights are rechecked on panel requests, while a revoked membership can clear the selected context. Angular does not infer grants from legacy role labels.
+The [Phase 14.5 recovery checkpoint](docs/phase-14-5-recovery.md) records the current authorization and frontend state boundaries.
+
+- Marketplace authentication uses Sanctum and the session cookie. It rejects canonical website administrators and sessions with a Filament identity marker. Marketplace login rotates the session and clears stale organization and panel data.
+- Filament shares the Laravel web guard and requires its own login, current admin permissions and a marker tied to the account and session ID. Platform API routes use those checks as well. MFA enrollment is required where configured. Browser logout invalidates the shared Laravel session.
+- Angular keeps one in-memory session state. Guest, forbidden and service-unavailable outcomes are distinct. Context refresh and switching are separate, and every protected operation is still authorized by Laravel.
 
 ## Wire contracts and precision
 

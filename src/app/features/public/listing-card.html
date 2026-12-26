@@ -24,6 +24,12 @@
       }
     </div>
     <div class="listing-text">
+      <h3 dir="auto">{{ listing().title }}</h3>
+      @if (locationName(); as location) {
+        <p class="muted text-sm">
+          <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
+        </p>
+      }
       @if (price()) {
         <p class="price market-price">
           <bdi>{{ price() }}</bdi>
@@ -35,12 +41,6 @@
               / <bdi>{{ period }}</bdi></small
             >
           }
-        </p>
-      }
-      <h3 dir="auto">{{ listing().title }}</h3>
-      @if (locationName(); as location) {
-        <p class="muted text-sm">
-          <i class="pi pi-map-marker" aria-hidden="true"></i> <bdi>{{ location }}</bdi>
         </p>
       }
       @if (typeName() || size()) {
@@ -58,4 +58,7 @@
       }
     </div>
   </a>
+  @if (favoriteAction()) {
+    <app-favorite-action [listingId]="listing().id" [title]="listing().title" />
+  }
 </article>

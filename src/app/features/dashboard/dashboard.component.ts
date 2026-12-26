@@ -1,57 +1,88 @@
-import { Component, DestroyRef, HostListener, inject, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Router, RouterLink } from '@angular/router';
-import { finalize } from 'rxjs';
-import { apiError } from '../../core/api/api-error';
+import { Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of, startWith, switchMap, tap } from 'rxjs';
+import { ApiService } from '../../core/api/api.service';
+import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { AuthService } from '../../core/auth/auth.service';
 import { Locale } from '../../core/locale';
-import { Feedback } from '../../core/feedback/feedback.service';
-import { VerificationPanel } from './verification-panel';
 
 @Component({
-  imports: [VerificationPanel, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.css',
 })
 export class DashboardComponent {
   protected readonly locale = inject(Locale);
   protected readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  protected readonly permissions = inject(AuthPermissions);
+  private readonly api = inject(ApiService);
   private readonly destroy = inject(DestroyRef);
-  protected readonly busy = signal(false);
-  private readonly feedback = inject(Feedback);
+  protected readonly page = signal(1);
+  protected readonly directoryUnavailable = signal(false);
+  protected readonly directoryLoading = signal(false);
+  private readonly directoryRefresh = signal(0);
+  private readonly directoryQuery = computed(() => ({
+    account: this.permissions.has('organization_workspace') ? this.auth.user()?.id : null,
+    page: this.page(),
+    refresh: this.directoryRefresh(),
+  }));
+  protected readonly directory = toSignal(
+    toObservable(this.directoryQuery).pipe(
+      switchMap(({ account, page }) => {
+        this.directoryUnavailable.set(false);
+        this.directoryLoading.set(Boolean(account));
+        return account
+          ? this.api.organizations(page).pipe(
+              tap(() => this.directoryLoading.set(false)),
+              catchError(() => {
+                this.directoryUnavailable.set(true);
+                this.directoryLoading.set(false);
+                return of(null);
+              }),
+              startWith(null),
+            )
+          : of(null);
+      }),
+    ),
+    { initialValue: null },
+  );
+  protected readonly organizations = computed(() => {
+    const entries = this.directory()?.data ?? [];
+    const current = this.auth.context()?.organization;
+    return current && !entries.some((entry) => entry.id === current.id)
+      ? [current, ...entries]
+      : entries;
+  });
 
-  @HostListener('window:focus')
-  protected refresh() {
-    if (this.busy()) return;
-    this.auth
-      .refresh()
-      .pipe(takeUntilDestroyed(this.destroy))
-      .subscribe((user) => {
-        if (!user && !this.busy())
-          void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
-      });
+  protected readonly membershipRole = computed(() => {
+    if (this.permissions.hasOrganizationRole('developer')) return this.locale.t('developerRole');
+    if (this.permissions.hasOrganizationRole('company_admin'))
+      return this.locale.t('companyAdminRole');
+    if (this.permissions.hasOrganizationRole('company_employee'))
+      return this.locale.t('employeeRole');
+    return this.locale.t('organizationWorkspace');
+  });
+  constructor() {
+    effect(() => {
+      if (this.permissions.has('organization_workspace')) untracked(() => this.refreshContext());
+    });
   }
 
-  protected logout() {
-    if (this.busy()) return;
-    this.busy.set(true);
+  protected refreshContext() {
+    this.auth.refreshContext().pipe(takeUntilDestroyed(this.destroy)).subscribe();
+  }
+
+  protected reloadDirectory() {
+    this.directoryRefresh.update((value) => value + 1);
+  }
+
+  protected changePage(delta: number) {
+    this.page.update((value) => value + delta);
+  }
+
+  protected selectOrganization(value: string) {
     this.auth
-      .logout()
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.busy.set(false)),
-      )
-      .subscribe({
-        next: () => {
-          this.feedback.show('signedOut', 'success');
-          void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
-        },
-        error: (error) => {
-          if (apiError(error) === 'guest')
-            void this.router.navigateByUrl('/auth/login', { replaceUrl: true });
-          else this.feedback.show(apiError(error), 'error');
-        },
-      });
+      .selectOrganization(value ? Number(value) : null)
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe();
   }
 }

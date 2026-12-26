@@ -208,7 +208,7 @@ export class SignupComponent {
         ? 'signupRetrySession'
         : kind === 'guest'
           ? 'signupSession'
-          : kind === 'network' || kind === 'unavailable'
+          : kind === 'network' || kind === 'unavailable' || kind === 'serverError'
             ? 'signupStatusUnknown'
             : kind,
     );

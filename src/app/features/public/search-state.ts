@@ -21,6 +21,7 @@ export interface SearchState {
   keyword: string;
   property_type_id: string;
   country_id: string;
+  governorate: string;
   location_ids: string[];
   currency_id: string;
   min_price: string;
@@ -67,6 +68,7 @@ export function readSearch(params: ParamMap): SearchState {
     keyword: string('keyword').trim().slice(0, 100),
     property_type_id: id('property_type_id'),
     country_id: id('country_id'),
+    governorate: uuid(string('governorate')) ? string('governorate').toLowerCase() : '',
     location_ids: unique(
       [...params.getAll('location_ids[]'), ...params.getAll('location_id')]
         .filter(uuid)
@@ -147,7 +149,9 @@ export function searchQuery(state: SearchState, mode: 'url' | 'list' | 'map' = '
   const query: Record<string, string | string[]> = {};
   for (const key of scalarKeys)
     if (state[key] && (key !== 'sort' || state.sort !== 'newest')) query[key] = state[key];
+  if (state.governorate && mode === 'url') query['governorate'] = state.governorate;
   if (state.location_ids.length) query['location_ids[]'] = state.location_ids;
+  else if (state.governorate && mode !== 'url') query['location_ids[]'] = [state.governorate];
   if (state.amenity_ids.length) query['amenity_ids[]'] = state.amenity_ids;
   if (state.attributes.length) query['attributes'] = JSON.stringify(state.attributes);
   if (mode !== 'map') {

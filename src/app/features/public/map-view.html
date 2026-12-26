@@ -1,22 +1,30 @@
-<div class="market-container map-page">
-  <nav class="crumbs" [attr.aria-label]="locale.t('breadcrumbs')">
-    <a routerLink="/">{{ locale.t('home') }}</a><span aria-hidden="true">/</span
-    ><span>{{ locale.t('map') }}</span>
-  </nav>
-  <div class="section-heading">
+<div class="map-page">
+  <div class="market-container map-toolbar">
     <div>
       <h1>{{ locale.t('mapTitle') }}</h1>
-      <p class="muted mt-2">{{ locale.t('approxText') }}</p>
+      <p class="muted">{{ locale.t('approxText') }}</p>
     </div>
     <a class="button secondary" routerLink="/listings" [queryParams]="query()"
       ><i class="pi pi-list" aria-hidden="true"></i>{{ locale.t('listings') }}</a
     >
+    <details #filters class="map-filters">
+      <summary>
+        <i class="pi pi-sliders-h" aria-hidden="true"></i> {{ locale.t('advanced') }}
+      </summary>
+      <div class="card filter-form">
+        <app-search-form [state]="state()" (apply)="update($event); filters.open = false" />
+      </div>
+    </details>
+    <button
+      class="button secondary mobile-view"
+      type="button"
+      [attr.aria-pressed]="listMode()"
+      (click)="listMode.set(!listMode())"
+    >
+      {{ locale.t(listMode() ? 'map' : 'mapList') }}
+    </button>
   </div>
-  <details class="card map-filters">
-    <summary><i class="pi pi-sliders-h" aria-hidden="true"></i> {{ locale.t('advanced') }}</summary>
-    <div class="filter-form"><app-search-form [state]="state()" (apply)="update($event)" /></div>
-  </details>
-  <div class="map-grid">
+  <div class="map-grid" [class.mobile-list]="listMode()">
     <section class="card map-results" id="map-results" [attr.aria-label]="locale.t('mapList')">
       <h2>{{ locale.t(group().length ? 'mapGroup' : 'mapList') }}</h2>
       @let page = result();
@@ -116,11 +124,33 @@
       <app-map-canvas
         [pins]="pins()"
         [selectedId]="selection()"
+        [focusRegion]="focusRegion()"
         (viewport)="viewport($event)"
         (selected)="select($event)"
         (grouped)="showGroup($event)"
         (failed)="failed.set(true)"
       />
+      @if (selected(); as marker) {
+        <div class="card mobile-preview">
+          @let detail = preview();
+          <a class="text-link" [routerLink]="['/listings', marker.slug]" [queryParams]="query()">
+            @if (detail?.kind === 'ready') {
+              <span dir="auto">{{ detail.value.title }}</span>
+            } @else {
+              {{ locale.t('details') }}
+            }
+            <bdi>{{ markerPrice(marker) }}</bdi>
+          </a>
+          <button
+            type="button"
+            class="button secondary"
+            [attr.aria-label]="locale.t('close')"
+            (click)="selection.set(null)"
+          >
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        </div>
+      }
     </div>
   </div>
 </div>

@@ -24,6 +24,9 @@ import { RequestFeedback } from '../../shared/request-feedback';
 import { Seo } from '../../core/seo';
 import { ListingCard } from './listing-card';
 import { ListingGallery } from './listing-gallery';
+import { MapCanvas } from './map/map-canvas';
+import { ContactAction } from '../account/contact-action';
+import { FavoriteAction } from '../account/favorite-action';
 import { MarketApi } from './market-api';
 import {
   catalogName,
@@ -43,7 +46,16 @@ type Detail =
   | { kind: 'ready'; value: PublicListing };
 
 @Component({
-  imports: [RouterLink, ListingCard, ListingGallery, RequestFeedback, LoadingIndicator],
+  imports: [
+    RouterLink,
+    ListingCard,
+    ListingGallery,
+    RequestFeedback,
+    LoadingIndicator,
+    FavoriteAction,
+    ContactAction,
+    MapCanvas,
+  ],
   templateUrl: './listing-details.html',
   styleUrl: './listing-details.css',
 })
@@ -109,12 +121,27 @@ export class ListingDetails {
     const detail = this.detail();
     return detail.kind === 'ready' && detail.value.slug === this.slug() ? detail.value : null;
   });
-  protected readonly hasApproximateLocation = computed(() => {
+  protected readonly approximateCenter = computed(() => {
     const listing = this.listing();
-    return (
-      Number.isFinite(publicCoordinate(listing?.public_latitude, 90)) &&
-      Number.isFinite(publicCoordinate(listing?.public_longitude, 180))
-    );
+    const latitude = publicCoordinate(listing?.public_latitude, 90);
+    const longitude = publicCoordinate(listing?.public_longitude, 180);
+    return Number.isFinite(latitude) && Number.isFinite(longitude)
+      ? ([latitude, longitude] as const)
+      : null;
+  });
+  protected readonly detailPins = computed(() => {
+    const center = this.approximateCenter();
+    const listing = this.listing();
+    return center && listing
+      ? [
+          {
+            id: listing.id,
+            latitude: center[0],
+            longitude: center[1],
+            label: this.locale.t('approx'),
+          },
+        ]
+      : [];
   });
   protected readonly place = computed(() => {
     const catalog = this.catalog();

@@ -1,0 +1,54 @@
+import { Routes } from '@angular/router';
+import { accountLanding, workspaceGuard } from '../../core/auth/auth.guard';
+
+export const accountRoutes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    canActivate: [accountLanding],
+    loadComponent: () => import('./workspace-overview').then((m) => m.WorkspaceOverview),
+  },
+  {
+    path: 'security',
+    loadComponent: () => import('./account-security').then((m) => m.AccountSecurity),
+  },
+  {
+    path: 'profile',
+    canActivate: [workspaceGuard()],
+    canDeactivate: [(profile: import('./profile').Profile) => profile.mayLeave()],
+    loadComponent: () => import('./profile').then((m) => m.Profile),
+  },
+  {
+    path: 'seeker',
+    canActivate: [workspaceGuard('seeker_workspace')],
+    data: { workspace: 'seeker' },
+    loadComponent: () => import('./workspace-overview').then((m) => m.WorkspaceOverview),
+  },
+  {
+    path: 'owner',
+    canActivate: [workspaceGuard('owner_workspace')],
+    data: { workspace: 'owner' },
+    loadComponent: () => import('./workspace-overview').then((m) => m.WorkspaceOverview),
+  },
+  {
+    path: 'organization',
+    canActivate: [workspaceGuard('organization_workspace')],
+    loadComponent: () =>
+      import('../dashboard/dashboard.component').then((m) => m.DashboardComponent),
+  },
+  {
+    path: 'favorites',
+    canActivate: [workspaceGuard('listing_favorites')],
+    loadComponent: () => import('./favorites').then((m) => m.Favorites),
+  },
+  {
+    path: 'notifications',
+    canActivate: [workspaceGuard()],
+    loadComponent: () => import('./notifications').then((m) => m.Notifications),
+  },
+  {
+    path: 'contact-requests',
+    canActivate: [workspaceGuard('contact_requests')],
+    loadComponent: () => import('./sent-contacts').then((m) => m.SentContacts),
+  },
+];

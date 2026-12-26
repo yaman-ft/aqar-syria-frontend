@@ -69,3 +69,39 @@
 .pi-exclamation-circle::before {
   content: '\e989';
 }
+.pi-heart::before {
+  content: '\e984';
+}
+.pi-heart-fill::before {
+  content: '\e9e1';
+}
+.pi-bell::before {
+  content: '\e97c';
+}
+.pi-user::before {
+  content: '\e939';
+}
+.pi-lock::before {
+  content: '\e95f';
+}
+.pi-chart-bar::before {
+  content: '\e96d';
+}
+.pi-shield::before {
+  content: '\e9b9';
+}
+.pi-compass::before {
+  content: '\e9ab';
+}
+.pi-chevron-left::before {
+  content: '\e900';
+}
+.pi-chevron-right::before {
+  content: '\e901';
+}
+.pi-check-circle::before {
+  content: '\e90a';
+}
+.pi-envelope::before {
+  content: '\e979';
+}

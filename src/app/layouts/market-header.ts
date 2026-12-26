@@ -1,7 +1,7 @@
-import { DOCUMENT } from '@angular/common';
-import { afterNextRender, Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, inject, input, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
+import { AuthPermissions } from '../core/auth/auth-permissions';
 import { Locale } from '../core/locale';
 import { BrandLogo } from '../shared/brand-logo';
 
@@ -15,19 +15,7 @@ import { BrandLogo } from '../shared/brand-logo';
 export class MarketHeader {
   protected readonly locale = inject(Locale);
   protected readonly auth = inject(AuthService);
+  protected readonly permissions = inject(AuthPermissions);
   readonly compact = input(false);
   protected readonly expanded = signal(false);
-  protected readonly scrolled = signal(false);
-
-  constructor() {
-    const window = inject(DOCUMENT).defaultView;
-    const destroy = inject(DestroyRef);
-    afterNextRender(() => {
-      if (!window) return;
-      const update = () => this.scrolled.set(window.scrollY > 54);
-      update();
-      window.addEventListener('scroll', update, { passive: true });
-      destroy.onDestroy(() => window.removeEventListener('scroll', update));
-    });
-  }
 }

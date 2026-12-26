@@ -1,0 +1,166 @@
+<h1 class="mb-5 text-3xl">{{ locale.t('profile') }}</h1>
+@if (auth.marketplaceEligible() && auth.user(); as user) {
+  @let countryCatalog = countries();
+  @let locationCatalog = locations();
+  @let currencyCatalog = currencies();
+  <div class="profile-layout">
+    <section class="card identity" [attr.aria-label]="locale.t('profile')">
+      <div class="avatar" aria-hidden="true">
+        {{ (user.first_name || user.email).slice(0, 1).toUpperCase() }}
+      </div>
+      <h2 dir="auto">{{ user.first_name }} {{ user.last_name }}</h2>
+      <p>
+        <bdi>{{ user.email }}</bdi>
+      </p>
+      <p class="verified">
+        <i class="pi pi-check-circle" aria-hidden="true"></i> {{ locale.t('verificationDone') }}
+      </p>
+    </section>
+    <form class="card" [formGroup]="form" (ngSubmit)="save()" novalidate>
+      <h2 class="mb-4">{{ locale.t('profileInformation') }}</h2>
+      <fieldset [disabled]="pending()" class="profile-fields">
+        @for (key of names; track key) {
+          <label class="field">
+            {{ locale.t(key === 'first_name' ? 'firstName' : 'lastName') }}
+            <input
+              [formControlName]="key"
+              [attr.name]="key"
+              maxlength="100"
+              [autocomplete]="key === 'first_name' ? 'given-name' : 'family-name'"
+            />
+            @if (errors()[key] || (form.controls[key].invalid && form.controls[key].touched)) {
+              <span class="field-error" role="alert">{{
+                errors()[key] || locale.t('invalid')
+              }}</span>
+            }
+          </label>
+        }
+        <label class="field"
+          >{{ locale.t('email') }}<input type="email" [value]="user.email" readonly dir="ltr"
+        /></label>
+        @if (user.phone) {
+          <label class="field"
+            >{{ locale.t('phone') }}<input type="tel" [value]="user.phone" readonly dir="ltr"
+          /></label>
+        }
+        <label class="field">
+          {{ locale.t('whatsapp') }}
+          <input type="tel" formControlName="whatsapp_number" maxlength="33" dir="ltr" />
+          @if (
+            errors().whatsapp_number ||
+            (form.controls.whatsapp_number.invalid && form.controls.whatsapp_number.touched)
+          ) {
+            <span class="field-error" role="alert">{{
+              errors().whatsapp_number || locale.t('invalid')
+            }}</span>
+          }
+        </label>
+        <label class="field">
+          {{ locale.t('residenceCountry') }}
+          <select formControlName="country_id" (change)="countryChanged()">
+            <option value="">{{ locale.t('any') }}</option>
+            @if (countryCatalog.kind === 'ready') {
+              @for (country of countryCatalog.value; track country.id) {
+                <option [value]="country.id">{{ name(country, locale.current()) }}</option>
+              }
+            }
+          </select>
+          @if (errors().country_id; as error) {
+            <span class="field-error" role="alert">{{ error }}</span>
+          }
+        </label>
+        <div>
+          <label class="field">
+            {{ locale.t('residenceLocation') }}
+            <select formControlName="residence_location_id">
+              <option value="">{{ locale.t('any') }}</option>
+              @if (locationCatalog?.kind === 'ready') {
+                @for (place of locationCatalog.value.data; track place.id) {
+                  <option [value]="place.id">{{ name(place, locale.current()) }}</option>
+                }
+              }
+            </select>
+            @if (errors().residence_location_id; as error) {
+              <span class="field-error" role="alert">{{ error }}</span>
+            }
+          </label>
+          @if (
+            locationCatalog?.kind === 'ready' && (page() > 1 || locationCatalog.value.links.next)
+          ) {
+            <div class="flex flex-wrap gap-2 mt-2">
+              <button
+                type="button"
+                class="button secondary"
+                [disabled]="page() <= 1"
+                (click)="page.set(page() - 1)"
+              >
+                {{ locale.t('prev') }}
+              </button>
+              <button
+                type="button"
+                class="button secondary"
+                [disabled]="!locationCatalog.value.links.next || page() >= 10000"
+                (click)="page.set(page() + 1)"
+              >
+                {{ locale.t('next') }}
+              </button>
+            </div>
+          }
+        </div>
+        <label class="field">
+          {{ locale.t('preferredLanguage') }}
+          <select formControlName="preferred_language">
+            <option value="ar" lang="ar">العربية</option>
+            <option value="en" lang="en">English</option>
+          </select>
+          @if (errors().preferred_language; as error) {
+            <span class="field-error" role="alert">{{ error }}</span>
+          }
+        </label>
+        <label class="field">
+          {{ locale.t('preferredCurrency') }}
+          <select formControlName="preferred_currency_id">
+            <option value="">{{ locale.t('any') }}</option>
+            @if (currencyCatalog.kind === 'ready') {
+              @for (currency of currencyCatalog.value; track currency.id) {
+                <option [value]="currency.id">
+                  {{ currency.code }} · {{ name(currency, locale.current()) }}
+                </option>
+              }
+            }
+          </select>
+          @if (errors().preferred_currency_id; as error) {
+            <span class="field-error" role="alert">{{ error }}</span>
+          }
+        </label>
+        <label class="field">
+          {{ locale.t('contactMethod') }}
+          <select formControlName="preferred_contact_method">
+            <option value="">{{ locale.t('any') }}</option>
+            @for (method of methods; track method) {
+              <option [value]="method">{{ locale.t(method) }}</option>
+            }
+          </select>
+          @if (errors().preferred_contact_method; as error) {
+            <span class="field-error" role="alert">{{ error }}</span>
+          }
+        </label>
+        @if (user.profile?.bio; as bio) {
+          <p dir="auto" class="profile-bio">{{ bio }}</p>
+        }
+      </fieldset>
+      @if (
+        countryCatalog.kind === 'error' ||
+        currencyCatalog.kind === 'error' ||
+        locationCatalog?.kind === 'error'
+      ) {
+        <p role="status" class="muted mt-3">{{ locale.t('unavailable') }}</p>
+      }
+      <button class="button mt-5" type="submit" [disabled]="pending() || !form.dirty">
+        {{ locale.t(pending() ? 'loading' : 'saveChanges') }}
+      </button>
+    </form>
+  </div>
+} @else {
+  <app-loading-indicator />
+}

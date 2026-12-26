@@ -28,6 +28,14 @@
             ({{ chips().length }})
           }
         </button>
+        <button
+          type="button"
+          class="button secondary"
+          [attr.aria-pressed]="listView()"
+          (click)="listView.set(!listView())"
+        >
+          <i class="pi pi-list" aria-hidden="true"></i>{{ locale.t('listView') }}
+        </button>
         <label class="field sort"
           >{{ locale.t('sort') }}
           <select #ordering [value]="state().sort" (change)="sort(ordering.value)">
@@ -78,8 +86,14 @@
             />
           </div>
         } @else {
+          <p class="muted mb-3" aria-live="polite">
+            {{
+              locale.t(response.value.meta.total === undefined ? 'resultsOnPage' : 'resultCount')
+            }}
+            <bdi>{{ response.value.meta.total ?? response.value.data.length }}</bdi>
+          </p>
           @if (response.value.data.length) {
-            <div class="listing-grid">
+            <div class="listing-grid" [class.list-view]="listView()">
               @for (listing of response.value.data; track listing.id) {
                 <app-listing-card
                   [listing]="listing"

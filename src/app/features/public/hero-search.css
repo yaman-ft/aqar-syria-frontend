@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  inline-size: min(100%, 980px);
+  margin-inline: auto;
+}
+.purpose-tabs {
+  display: flex;
+  gap: 0.25rem;
+  inline-size: max-content;
+  min-inline-size: 0;
+  padding: 0.3rem 0.4rem 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--surface);
+}
+.purpose-tabs label {
+  position: relative;
+}
+.purpose-tabs input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.purpose-tabs span {
+  display: grid;
+  place-items: center;
+  min-block-size: 40px;
+  padding-inline: clamp(0.7rem, 3vw, 2rem);
+  border-radius: 8px;
+  font-weight: 700;
+  background: var(--background);
+}
+.purpose-tabs input:checked + span {
+  color: white;
+  background: var(--primary);
+}
+.purpose-tabs input:focus-visible + span {
+  outline: var(--focus);
+}
+.search-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: start;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  background: var(--surface);
+  border-radius: 0 0 12px 12px;
+  box-shadow: var(--shadow);
+}
+.search-panel :is(input, select, summary) {
+  background-color: var(--background);
+}
+details {
+  position: relative;
+  min-inline-size: 0;
+}
+summary {
+  cursor: pointer;
+  min-block-size: var(--control-height);
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+  padding: 0.65rem;
+  font-weight: 700;
+}
+.price-fields {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-end: 0;
+  inline-size: min(260px, calc(100vw - 3rem));
+  display: grid;
+  gap: 0.5rem;
+}
+.form-message {
+  grid-column: 1 / -1;
+  color: var(--danger);
+}
+@media (max-width: 700px) {
+  .search-panel {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .keyword {
+    grid-column: 1 / -1;
+  }
+  .price-fields {
+    inset-inline: 0 auto;
+  }
+}

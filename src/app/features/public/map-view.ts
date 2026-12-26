@@ -48,28 +48,38 @@ export class MapView {
   protected readonly selection = signal<number | null>(null);
   protected readonly group = signal<readonly number[]>([]);
   protected readonly failed = signal(false);
-  protected readonly automatic = signal(false);
+  protected readonly automatic = signal(true);
+  protected readonly listMode = signal(false);
   private readonly camera = signal<Bounds | null>(null);
   private readonly area = signal<Bounds | null>(null);
   protected readonly moved = computed(() => !sameBounds(this.camera(), this.area()));
   protected readonly state = toSignal(this.route.queryParamMap.pipe(map(readSearch)), {
     requireSync: true,
   });
-  protected readonly query = computed(() => searchQuery(this.state(), 'map'));
+  protected readonly query = computed(() => searchQuery({ ...this.state(), page: 1 }));
+  private readonly apiQuery = computed(() => ({
+    filters: searchQuery(this.state(), 'map'),
+    region: this.state().governorate,
+  }));
   protected readonly invalid = computed(() => searchError(this.state()));
   protected readonly catalog = toSignal(readState(this.api.displayCatalog), { requireSync: true });
   protected readonly currencies = toSignal(readState(this.api.currencies), { requireSync: true });
   protected readonly result = toSignal(
     combineLatest([
       toObservable(this.area).pipe(distinctUntilChanged(sameBounds)),
-      toObservable(this.query).pipe(
+      toObservable(this.apiQuery).pipe(
         distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
       ),
       this.retry.pipe(startWith(undefined)),
     ]).pipe(
       switchMap(([bounds, query]) =>
         bounds && !this.invalid()
-          ? readState(timer(180).pipe(switchMap(() => this.api.markers(query, bounds))))
+          ? readState(
+              timer(180).pipe(
+                switchMap(() => this.api.markers(query.filters, bounds)),
+                map((page) => ({ ...page, region: query.region })),
+              ),
+            )
           : of(null),
       ),
     ),
@@ -79,12 +89,18 @@ export class MapView {
     const result = this.result();
     return result?.kind === 'ready' ? result.value.data : [];
   });
+  protected readonly focusRegion = computed(() => {
+    const region = this.state().governorate;
+    if (!region) return '';
+    const result = this.result();
+    return result?.kind === 'ready' && result.value.region === region ? region : null;
+  });
   protected readonly pins = computed(() =>
     this.markers().map((marker) => ({
       id: marker.id,
       latitude: marker.public_latitude,
       longitude: marker.public_longitude,
-      label: this.markerPrice(marker),
+      label: this.markerPrice(marker, true),
     })),
   );
   protected readonly visibleMarkers = computed(() => {
@@ -156,15 +172,24 @@ export class MapView {
 
   protected update(state: SearchState) {
     this.group.set([]);
-    void this.router.navigate(['/map'], { queryParams: searchQuery(state, 'map') });
+    void this.router.navigate(['/map'], { queryParams: searchQuery({ ...state, page: 1 }) });
   }
 
-  protected markerPrice(marker: MapMarker) {
+  protected markerPrice(marker: MapMarker, compact = false) {
     const currencies = this.currencies();
     const code =
       currencies.kind === 'ready'
         ? currencies.value.find((item) => item.id === marker.currency_id)?.code
         : '';
-    return [formatDecimal(marker.price, this.locale.current()), code].filter(Boolean).join(' ');
+    const language = this.locale.current();
+    const whole = marker.price.split('.')[0];
+    const amount =
+      compact && /^\d{7,}$/.test(whole)
+        ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 2 }).format(
+            BigInt(whole),
+          )
+        : formatDecimal(marker.price, language);
+    const price = [amount, code].filter(Boolean).join(' ');
+    return marker.rental_period ? price + ' / ' + marker.rental_period : price;
   }
 }

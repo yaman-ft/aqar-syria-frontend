@@ -1,6 +1,7 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Locale } from '../../core/locale';
+import { FavoriteAction } from '../account/favorite-action';
 import {
   catalogName,
   CatalogEntry,
@@ -13,13 +14,14 @@ import {
 
 @Component({
   selector: 'app-listing-card',
-  imports: [RouterLink],
+  imports: [RouterLink, FavoriteAction],
   templateUrl: './listing-card.html',
   styleUrl: './listing-card.css',
 })
 export class ListingCard {
   protected readonly locale = inject(Locale);
   readonly listing = input.required<PublicListing>();
+  readonly favoriteAction = input(true);
   readonly types = input<readonly CatalogEntry[]>([]);
   readonly locations = input<readonly Location[]>([]);
   readonly currencies = input<readonly Currency[]>([]);

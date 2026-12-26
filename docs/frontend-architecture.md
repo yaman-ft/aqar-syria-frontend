@@ -1,5 +1,7 @@
 # Frontend architecture
 
+The [Phase 14.5 recovery checkpoint](phase-14-5-recovery.md) documents the typed authentication state, separate organization context requests, current route boundaries and browser evidence.
+
 PublicLayout and AccountLayout compose the shared MarketHeader and BrandLogo. The marketplace route group, each feature page and Leaflet load on demand. Route pages own URL synchronization and API state. MapCanvas receives pins and emits viewport, selection and cluster events. It owns Leaflet setup and teardown.
 
 Existing guards and the in-memory Sanctum session remain in core. Read-only marketplace calls live in `MarketApi`. Signals represent view state and RxJS cancels superseded requests. Stable public catalogs and the first location page are shared in memory. The filter picker requests other location pages on demand. The shared feedback service queues translated notifications for the root toast viewport. The account verification panel uses the existing Laravel endpoint after Sanctum CSRF initialization.

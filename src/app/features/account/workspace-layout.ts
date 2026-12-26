@@ -1,0 +1,174 @@
+import { Component, computed, DestroyRef, effect, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { apiError } from '../../core/api/api-error';
+import { MarketplaceCapability } from '../../core/api/models';
+import { AuthPermissions } from '../../core/auth/auth-permissions';
+import { AuthService } from '../../core/auth/auth.service';
+import { Feedback } from '../../core/feedback/feedback.service';
+import { Locale } from '../../core/locale';
+import { Seo } from '../../core/seo';
+import { MarketHeader } from '../../layouts/market-header';
+import { LoadingIndicator } from '../../shared/loading-indicator';
+
+const links = [
+  { route: 'seeker', label: 'seekerWorkspace', icon: 'pi-search', capability: 'seeker_workspace' },
+  { route: 'owner', label: 'ownerWorkspace', icon: 'pi-home', capability: 'owner_workspace' },
+  {
+    route: 'organization',
+    label: 'organizationWorkspace',
+    icon: 'pi-building',
+    capability: 'organization_workspace',
+  },
+  { route: 'profile', label: 'profile', icon: 'pi-user' },
+  { route: 'favorites', label: 'favorites', icon: 'pi-heart', capability: 'listing_favorites' },
+  {
+    route: 'contact-requests',
+    label: 'contactRequests',
+    icon: 'pi-envelope',
+    capability: 'contact_requests',
+  },
+  { route: 'notifications', label: 'notifications', icon: 'pi-bell' },
+  { route: 'security', label: 'security', icon: 'pi-lock', unverified: true },
+] as const satisfies readonly {
+  route: string;
+  label: Parameters<Locale['t']>[0];
+  icon: string;
+  capability?: MarketplaceCapability;
+  unverified?: boolean;
+}[];
+
+@Component({
+  imports: [MarketHeader, RouterOutlet, RouterLink, RouterLinkActive, LoadingIndicator],
+  template: `
+    <app-market-header />
+    <main id="main-content" tabindex="-1" class="market-container workspace">
+      @if (auth.user(); as user) {
+        <aside class="card sidebar">
+          <div class="identity">
+            <span class="avatar" aria-hidden="true">{{
+              (user.first_name || user.email).slice(0, 1).toUpperCase()
+            }}</span>
+            <div>
+              <p dir="auto">
+                <strong>{{
+                  [user.first_name, user.last_name].join(' ').trim() || user.email
+                }}</strong>
+              </p>
+              <p class="muted">{{ role() }}</p>
+            </div>
+          </div>
+          <button type="button" class="button secondary mobile-menu" (click)="drawer.showModal()">
+            <i class="pi pi-bars" aria-hidden="true"></i>{{ locale.t('accountMenu') }}
+          </button>
+          <nav class="desktop-menu" [attr.aria-label]="locale.t('accountMenu')">
+            @for (link of navigation(); track link.route) {
+              <a
+                [routerLink]="['/account', link.route]"
+                routerLinkActive="current"
+                ariaCurrentWhenActive="page"
+              >
+                <i class="pi" [class]="link.icon" aria-hidden="true"></i>{{ locale.t(link.label) }}
+              </a>
+            }
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!!auth.pending()"
+              (click)="logout()"
+            >
+              {{ locale.t('logout') }}
+            </button>
+          </nav>
+          <dialog #drawer class="card account-drawer" [attr.aria-label]="locale.t('accountMenu')">
+            <button type="button" class="button secondary" (click)="drawer.close()">
+              {{ locale.t('close') }}
+            </button>
+            <nav [attr.aria-label]="locale.t('accountMenu')">
+              @for (link of navigation(); track link.route) {
+                <a
+                  [routerLink]="['/account', link.route]"
+                  routerLinkActive="current"
+                  ariaCurrentWhenActive="page"
+                  (click)="drawer.close()"
+                >
+                  <i class="pi" [class]="link.icon" aria-hidden="true"></i
+                  >{{ locale.t(link.label) }}
+                </a>
+              }
+              <button
+                type="button"
+                class="button secondary"
+                [disabled]="!!auth.pending()"
+                (click)="drawer.close(); logout()"
+              >
+                {{ locale.t('logout') }}
+              </button>
+            </nav>
+          </dialog>
+        </aside>
+      } @else {
+        <app-loading-indicator />
+      }
+      <div class="workspace-content"><router-outlet /></div>
+    </main>
+  `,
+  styleUrl: './workspace-layout.css',
+})
+export class WorkspaceLayout {
+  protected readonly locale = inject(Locale);
+  protected readonly auth = inject(AuthService);
+  private readonly permissions = inject(AuthPermissions);
+  private readonly router = inject(Router);
+  private readonly destroy = inject(DestroyRef);
+  private readonly feedback = inject(Feedback);
+  private readonly seo = inject(Seo);
+  protected readonly navigation = computed(() =>
+    links.filter(
+      (link) =>
+        'unverified' in link ||
+        (this.auth.marketplaceEligible() &&
+          (!('capability' in link) || this.permissions.has(link.capability))),
+    ),
+  );
+  protected readonly role = computed(() => {
+    const labels = [];
+    if (this.permissions.has('organization_workspace'))
+      labels.push(this.locale.t('organizationWorkspace'));
+    if (this.permissions.has('owner_workspace')) labels.push(this.locale.t('ownerWorkspace'));
+    if (this.permissions.has('seeker_workspace')) labels.push(this.locale.t('seekerWorkspace'));
+    return labels.join(' · ') || this.locale.t('personalWorkspace');
+  });
+
+  constructor() {
+    effect(() => {
+      const state = this.auth.state().kind;
+      const path = {
+        guest: '/auth/login',
+        forbidden: '/forbidden',
+        unavailable: '/service-unavailable',
+      }[state as 'guest' | 'forbidden' | 'unavailable'];
+      if (path) void this.router.navigateByUrl(path, { replaceUrl: true });
+    });
+    effect(() => {
+      this.router.lastSuccessfulNavigation();
+      const path = this.router.url.split('?')[0];
+      const destination = links.find((link) => path === '/account/' + link.route);
+      this.seo.set({
+        path,
+        title: this.locale.t(destination?.label ?? 'dashboard'),
+        description: '',
+      });
+    });
+  }
+
+  protected logout() {
+    this.auth
+      .logout()
+      .pipe(takeUntilDestroyed(this.destroy))
+      .subscribe({
+        next: () => this.feedback.show('signedOut', 'success'),
+        error: (error) => this.feedback.show(apiError(error), 'error'),
+      });
+  }
+}

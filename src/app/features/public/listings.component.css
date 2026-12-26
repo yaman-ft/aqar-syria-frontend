@@ -1,5 +1,5 @@
 .results h1 {
-  font-size: clamp(2.2rem, 4vw, 3.55rem);
+  font-size: clamp(1.7rem, 3vw, 2.45rem);
 }
 .search-layout {
   display: grid;
@@ -9,6 +9,23 @@
 }
 .search-results {
   min-width: 0;
+}
+.search-results .listing-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.search-results .listing-grid.list-view {
+  grid-template-columns: minmax(0, 1fr);
+  --listing-layout: grid;
+}
+@media (max-width: 1200px) {
+  .search-results .listing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .search-results .listing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .filters h2,
 dialog h2 {
@@ -61,8 +78,8 @@ dialog h2 {
 .filter-drawer {
   margin: 0;
   inset-block: 0;
-  inset-inline-start: auto;
-  inset-inline-end: 0;
+  inset-inline-start: 0;
+  inset-inline-end: auto;
   width: min(390px, 100%);
   max-width: 100%;
   max-height: 100%;

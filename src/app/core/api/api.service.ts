@@ -1,7 +1,16 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
-import { Country, Envelope, Listing, OrganizationContext, requireSafeIds, User } from './models';
+import {
+  Country,
+  Envelope,
+  Listing,
+  OrganizationContext,
+  OrganizationSummary,
+  ProfileUpdate,
+  requireSafeIds,
+  User,
+} from './models';
 
 const options = { headers: { Accept: 'application/json' }, transferCache: false } as const;
 
@@ -38,7 +47,7 @@ export class ApiService {
     return this.http.post('/api/v1/email/verification-notification', {}, options);
   }
   me() {
-    return this.http.get<Envelope<User>>('/api/v1/me', options).pipe(
+    return this.http.get<Envelope<User>>('/api/v1/me', { ...options, timeout: 10000 }).pipe(
       map(({ data }) => {
         requireSafeIds(data.id);
         if (data.status !== 'active') throw new Error('Inactive account');
@@ -46,9 +55,26 @@ export class ApiService {
       }),
     );
   }
+  updateProfile(data: ProfileUpdate) {
+    return this.http.patch<Envelope<User>>('/api/v1/me', data, { ...options, timeout: 10000 });
+  }
+  forgotPassword(email: string) {
+    return this.http.post('/api/v1/forgot-password', { email }, options);
+  }
+  resetPassword(data: {
+    email: string;
+    token: string;
+    password: string;
+    password_confirmation: string;
+  }) {
+    return this.http.post('/api/v1/reset-password', data, options);
+  }
   organizationContext() {
     return this.http
-      .get<Envelope<OrganizationContext | null>>('/api/v1/me/organization-context', options)
+      .get<Envelope<OrganizationContext | null>>('/api/v1/me/organization-context', {
+        ...options,
+        timeout: 10000,
+      })
       .pipe(
         map(({ data }) => {
           if (data)
@@ -58,6 +84,41 @@ export class ApiService {
               data.membership.organization_id,
               data.membership.user_id,
             );
+          return data;
+        }),
+      );
+  }
+
+  organizations(page: number) {
+    return this.http
+      .get<Envelope<OrganizationSummary[]> & { links: { next: string | null } }>(
+        '/api/v1/organizations',
+        { ...options, params: { page } },
+      )
+      .pipe(
+        map((response) => {
+          for (const organization of response.data) requireSafeIds(organization.id);
+          return response;
+        }),
+      );
+  }
+
+  selectOrganization(id: number | null) {
+    if (id === null)
+      return this.http
+        .delete<void>('/api/v1/me/organization-context', options)
+        .pipe(map(() => null));
+    requireSafeIds(id);
+    return this.http
+      .post<Envelope<OrganizationContext>>(`/api/v1/organizations/${id}/switch`, {}, options)
+      .pipe(
+        map(({ data }) => {
+          requireSafeIds(
+            data.organization.id,
+            data.membership.id,
+            data.membership.user_id,
+            data.membership.organization_id,
+          );
           return data;
         }),
       );

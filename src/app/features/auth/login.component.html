@@ -58,16 +58,12 @@
       {{ locale.t('newMember') }}
       <a class="text-link" routerLink="/auth/signup">{{ locale.t('signup') }}</a>
     </p>
-    <a class="text-link back" routerLink="/listings">{{ locale.t('browse') }}</a>
+    <a class="text-link back" routerLink="/auth/forgot-password">{{
+      locale.t('forgotPassword')
+    }}</a>
   </div>
   <div class="login-visual">
-    <img
-      class="animated-photo"
-      src="/market-architecture-900.jpg"
-      width="900"
-      height="450"
-      alt=""
-    />
+    <img class="" src="/market-architecture-900.jpg" width="900" height="450" alt="" />
     <div>
       <p>{{ locale.t('offers') }}</p>
       <strong>{{ locale.t('marketTitle') }}</strong>

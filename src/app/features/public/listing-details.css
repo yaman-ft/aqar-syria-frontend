@@ -1,3 +1,9 @@
+.detail {
+  padding-block: clamp(1rem, 3vw, 2.4rem);
+}
+.detail h2 {
+  font-size: clamp(1.2rem, 2vw, 1.65rem);
+}
 .detail-title {
   display: grid;
   gap: 0.6rem;
@@ -6,22 +12,25 @@
   padding-inline-start: 0.9rem;
 }
 .detail h1 {
-  font-size: clamp(2rem, 4vw, 3.55rem);
+  font-size: clamp(1.65rem, 3vw, 2.65rem);
   overflow-wrap: anywhere;
 }
 .detail-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(250px, 320px);
+  grid-template-columns: minmax(250px, 0.75fr) minmax(0, 1.5fr);
   align-items: start;
   gap: clamp(16px, 3vw, 30px);
 }
 .detail-grid > div {
   min-width: 0;
 }
+app-map-canvas {
+  display: block;
+  --map-height: 320px;
+}
 .summary {
   position: sticky;
   inset-block-start: calc(var(--header-height) + 1rem);
-  box-shadow: var(--shadow);
 }
 .price {
   color: var(--primary-hover);
@@ -61,9 +70,7 @@
 }
 @media (max-width: 780px) {
   .detail-grid {
-    display: flex;
-    flex-direction: column-reverse;
-    align-items: stretch;
+    grid-template-columns: minmax(0, 1fr);
   }
   .summary {
     position: static;

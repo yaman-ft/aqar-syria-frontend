@@ -1,6 +1,6 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { forkJoin, map, Observable, shareReplay, throwError } from 'rxjs';
+import { forkJoin, map, Observable, of, shareReplay, switchMap, throwError } from 'rxjs';
 import { Envelope, requireSafeIds } from '../../core/api/models';
 import {
   Amenity,
@@ -89,6 +89,15 @@ export class MarketApi {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
   readonly locations = this.firstLocations.pipe(map((page) => page.data));
+  readonly governorates = this.countries.pipe(
+    switchMap((countries) => {
+      const syria = countries.find((country) => country.code === 'SY');
+      return syria
+        ? this.fetchLocations(1, String(syria.id), '', 'governorate').pipe(map((page) => page.data))
+        : of([]);
+    }),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
   readonly displayCatalog = forkJoin({
     types: this.propertyTypes,
     locations: this.locations,
@@ -108,15 +117,19 @@ export class MarketApi {
     return response;
   }
 
-  locationPage(page: number, country: string) {
-    return page === 1 && !country ? this.firstLocations : this.fetchLocations(page, country);
+  locationPage(page: number, country: string, parent = '') {
+    return page === 1 && !country && !parent
+      ? this.firstLocations
+      : this.fetchLocations(page, country, parent);
   }
 
-  private fetchLocations(page: number, country: string) {
+  private fetchLocations(page: number, country: string, parent = '', type = '') {
     return this.get<Page<Location>>('/locations', {
       page: String(page),
       per_page: '100',
       ...(country ? { country_id: country } : {}),
+      ...(parent ? { parent_id: parent } : {}),
+      ...(type ? { type } : {}),
     }).pipe(
       map((result) => {
         result.data.forEach((location) => requireSafeIds(location.country_id));

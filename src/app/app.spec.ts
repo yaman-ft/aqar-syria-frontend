@@ -60,6 +60,8 @@ describe('Marketplace foundation', () => {
     http.expectOne('/api/v1/me').flush({
       data: { ...user, email_verified_at: '2026-12-24T00:00:00Z' },
     });
+    await active;
+    const context = firstValueFrom(auth.refreshContext());
     http.expectOne('/api/v1/me/organization-context').flush({
       data: {
         organization: {
@@ -78,7 +80,7 @@ describe('Marketplace foundation', () => {
         },
       },
     });
-    await active;
+    await context;
     expect(auth.context()?.organization.id).toBe(8);
 
     const suspended = firstValueFrom(auth.refresh());
@@ -86,6 +88,70 @@ describe('Marketplace foundation', () => {
     expect(await suspended).toBeNull();
     expect(auth.user()).toBeNull();
     expect(auth.context()).toBeNull();
+  });
+
+  it('deduplicates session reads and preserves the account when the context fails', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    expect(auth.state().kind).toBe('initializing');
+    const first = firstValueFrom(auth.refresh());
+    const second = firstValueFrom(auth.refresh());
+    http.expectOne('/api/v1/me').flush({ data: { ...user, email_verified_at: '2026-12-24' } });
+    expect(await first).toEqual(await second);
+    const context = firstValueFrom(auth.refreshContext());
+    http
+      .expectOne('/api/v1/me/organization-context')
+      .flush({}, { status: 503, statusText: 'Unavailable' });
+    expect(await context).toBeNull();
+    expect(auth.state().kind).toBe('authenticated');
+    expect(auth.contextUnavailable()).toBe(true);
+  });
+
+  it('marks a failed session check unavailable and rejects a mixed admin response', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    const unavailable = firstValueFrom(auth.refresh());
+    http.expectOne('/api/v1/me').error(new ProgressEvent('error'));
+    await unavailable;
+    expect(auth.state().kind).toBe('unavailable');
+    const mixed = firstValueFrom(auth.refresh());
+    http
+      .expectOne('/api/v1/me')
+      .flush({ data: { ...user, authorization_roles: ['website_admin', 'property_owner'] } });
+    await mixed;
+    expect(auth.state().kind).toBe('forbidden');
+    expect(auth.user()).toBeNull();
+  });
+
+  it('ignores a refresh that finishes after logout', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    const refresh = firstValueFrom(auth.refresh());
+    const outdated = http.expectOne('/api/v1/me');
+    const logout = firstValueFrom(auth.logout());
+    http.expectOne('/sanctum/csrf-cookie').flush(null);
+    http.expectOne('/api/v1/logout').flush({});
+    await logout;
+    outdated.flush({ data: user });
+    expect(await refresh).toBeNull();
+    expect(auth.state().kind).toBe('guest');
+  });
+
+  it('sends logout only after a pending login has finished setting its cookie', async () => {
+    const http = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    const login = firstValueFrom(auth.login(user.email, 'disposable-test-only'));
+    http.expectOne('/sanctum/csrf-cookie').flush(null);
+    const handshake = http.expectOne('/api/v1/login');
+    const logout = firstValueFrom(auth.logout());
+    http.expectNone('/api/v1/logout');
+    handshake.flush({ data: user });
+    expect(await login).toBeNull();
+    http.expectNone('/api/v1/me');
+    http.expectOne('/sanctum/csrf-cookie').flush(null);
+    http.expectOne('/api/v1/logout').flush({});
+    await logout;
+    expect(auth.state().kind).toBe('guest');
   });
 
   it('bootstraps CSRF before login and sends the current cookie on a relative POST', async () => {

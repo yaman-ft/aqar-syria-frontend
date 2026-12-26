@@ -129,6 +129,15 @@ describe('Phase 14 public contract', () => {
     ).toThrow();
   });
 
+  it('keeps the governorate in the URL and sends only the effective location to both APIs', () => {
+    const governorate = readSearch(convertToParamMap({ governorate: ids[0] }));
+    expect(searchQuery(governorate)).toEqual({ governorate: ids[0] });
+    expect(searchQuery(governorate, 'map')).toEqual({ 'location_ids[]': [ids[0]] });
+    const descendant = { ...governorate, location_ids: [ids[1]] };
+    expect(readSearch(convertToParamMap(searchQuery(descendant)))).toEqual(descendant);
+    expect(searchQuery(descendant, 'list')).toEqual({ 'location_ids[]': [ids[1]], per_page: '12' });
+  });
+
   it('drops malformed URL operands while preserving false, zero and valid option lists', () => {
     const criteria = [
       { attribute_id: 1, operator: 'eq', value: false },

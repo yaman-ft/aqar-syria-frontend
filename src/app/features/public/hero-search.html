@@ -1,0 +1,89 @@
+<form [formGroup]="form" (ngSubmit)="submit(price)">
+  <fieldset class="purpose-tabs">
+    <legend class="sr-only">{{ locale.t('purpose') }}</legend>
+    @for (purpose of purposes; track purpose.value) {
+      <label>
+        <input type="radio" formControlName="purpose" [value]="purpose.value" />
+        <span>{{ locale.t(purpose.label) }}</span>
+      </label>
+    }
+  </fieldset>
+  <div class="search-panel">
+    <label class="field keyword">
+      <span class="sr-only">{{ locale.t('heroKeyword') }}</span>
+      <input
+        type="search"
+        formControlName="keyword"
+        maxlength="100"
+        [placeholder]="locale.t('heroKeyword')"
+      />
+    </label>
+    <label class="field">
+      <span class="sr-only">{{ locale.t('type') }}</span>
+      <select formControlName="property_type_id">
+        <option value="">{{ locale.t('type') }}</option>
+        @let catalog = types();
+        @if (catalog.kind === 'ready') {
+          @for (item of catalog.value; track item.id) {
+            <option [value]="item.id">{{ name(item, locale.current()) }}</option>
+          }
+        }
+      </select>
+    </label>
+    <label class="field">
+      <span class="sr-only">{{ locale.t('governorate') }}</span>
+      <select formControlName="governorate">
+        <option value="">{{ locale.t('governorate') }}</option>
+        @let places = governorates();
+        @if (places.kind === 'ready') {
+          @for (item of places.value; track item.id) {
+            <option [value]="item.id">{{ name(item, locale.current()) }}</option>
+          }
+        }
+      </select>
+    </label>
+    <details #price>
+      <summary>{{ locale.t('priceRange') }}</summary>
+      <div class="price-fields card">
+        <label class="field">
+          {{ locale.t('currency') }}
+          <select formControlName="currency_id">
+            <option value="">{{ locale.t('any') }}</option>
+            @let money = currencies();
+            @if (money.kind === 'ready') {
+              @for (item of money.value; track item.id) {
+                <option [value]="item.id">
+                  {{ item.code }} · {{ name(item, locale.current()) }}
+                </option>
+              }
+            }
+          </select>
+        </label>
+        @if (form.controls.purpose.value === 'rent') {
+          <label class="field"
+            >{{ locale.t('period') }}<input formControlName="rental_period" maxlength="50"
+          /></label>
+        }
+        <label class="field"
+          >{{ locale.t('minPrice')
+          }}<input formControlName="min_price" maxlength="15" inputmode="decimal"
+        /></label>
+        <label class="field"
+          >{{ locale.t('maxPrice')
+          }}<input formControlName="max_price" maxlength="15" inputmode="decimal"
+        /></label>
+      </div>
+    </details>
+    <button class="button" type="submit">
+      <i class="pi pi-search" aria-hidden="true"></i>{{ locale.t('search') }}
+    </button>
+    @if (validation(); as error) {
+      <p class="form-message" role="alert">{{ locale.t(error) }}</p>
+    }
+    @if (
+      governorates().kind === 'error' || types().kind === 'error' || currencies().kind === 'error'
+    ) {
+      <p class="form-message" role="status">{{ locale.t('unavailable') }}</p>
+    }
+  </div>
+</form>

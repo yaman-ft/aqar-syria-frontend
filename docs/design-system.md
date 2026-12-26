@@ -10,6 +10,8 @@ The supplied marketplace reference contains the AqarSyriaNL wordmark. `public/aq
 
 The five references guide the centered homepage, card hierarchy, map/results split, branded sign-in and account surfaces. Their example statistics, ratings and future feature actions are visual content. Marketplace data comes from Laravel.
 
+The approved Phase 14.6 collage is `src/app/design-references/approved-ui-ux.webp`. The homepage composes the architectural hero, purpose tabs, price disclosure, feature strip, latest listings and governorate carousel as independent Angular components. Governorate images are local and map to stable catalog codes. [Image credits and licenses](../public/licenses/governorate-photographs.md).
+
 The responsive hero images are `public/market-architecture-900.jpg` and `public/market-architecture-1600.jpg`. They depict fictional architecture and are never listing media. They were created with the built-in ImageGen tool and encoded as two local JPEG widths. Prompt used:
 
 > Use case: photorealistic-natural. Homepage architectural editorial image for a Syrian property marketplace. Wide panoramic street-level photograph of a contemporary Syrian residential building of warm pale limestone, restrained arched openings, black metal balconies, an olive tree and honest stone textures, on a quiet residential corner. Late afternoon natural sunlight, real estate editorial quality, balanced dark foliage and warm ivory, composition suitable for panoramic cropping, main subject left of center. No people, text, logo, or watermark. Fictional illustrative architecture.

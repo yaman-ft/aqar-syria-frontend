@@ -50,7 +50,6 @@ export class SearchForm {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly destroy = inject(DestroyRef);
   readonly state = input.required<SearchState>();
-  readonly compact = input(false);
   readonly apply = output<SearchState>();
   protected readonly validation = signal<ReturnType<typeof searchError>>(null);
   protected readonly refsError = signal(false);
@@ -61,6 +60,9 @@ export class SearchForm {
   protected readonly currencies = toSignal(this.reference(this.api.currencies), {
     initialValue: [],
   });
+  protected readonly governorates = toSignal(this.reference(this.api.governorates), {
+    initialValue: [],
+  });
   protected readonly countries = signal<readonly import('./market.models').CatalogEntry[]>([]);
   protected readonly amenities = signal<readonly import('./market.models').Amenity[]>([]);
   protected readonly base = this.fb.group({
@@ -68,6 +70,7 @@ export class SearchForm {
     keyword: '',
     property_type_id: '',
     country_id: '',
+    governorate: '',
     location_ids: this.fb.control<string[]>([]),
     currency_id: '',
     min_price: '',
@@ -81,14 +84,26 @@ export class SearchForm {
   private readonly country = toSignal(this.base.controls.country_id.valueChanges, {
     initialValue: '',
   });
+  protected readonly governorate = toSignal(this.base.controls.governorate.valueChanges, {
+    initialValue: '',
+  });
+  protected readonly availableGovernorates = computed(() =>
+    this.governorates().filter(
+      (item) => !this.country() || String(item.country_id) === this.country(),
+    ),
+  );
   protected readonly page = signal(1);
+  protected readonly locationTrail = signal<readonly Location[]>([]);
   private readonly locationQuery = computed(() => ({
     country: this.country(),
     page: this.page(),
+    parent: this.locationTrail().at(-1)?.id ?? this.governorate(),
   }));
   protected readonly locations = toSignal(
     toObservable(this.locationQuery).pipe(
-      switchMap(({ country, page }) => readState(this.api.locationPage(page, country))),
+      switchMap(({ country, page, parent }) =>
+        readState(this.api.locationPage(page, country, parent)),
+      ),
     ),
   );
   protected readonly attributes = this.fb.array<
@@ -118,6 +133,7 @@ export class SearchForm {
     effect(() => {
       const current = this.state();
       this.page.set(1);
+      this.locationTrail.set([]);
       this.validation.set(null);
       this.initialCriteria = current.attributes;
       this.restoredType = current.property_type_id;
@@ -132,7 +148,7 @@ export class SearchForm {
           this.attributes.clear();
           this.definitions.set([]);
           this.definitionsError.set(false);
-          if (this.compact() || !safeId(type)) return of([]);
+          if (!safeId(type)) return of([]);
           return this.api.attributes(Number(type)).pipe(
             catchError(() => {
               this.definitionsError.set(true);
@@ -147,7 +163,6 @@ export class SearchForm {
         this.syncAttributes(definitions);
       });
     effect(() => {
-      if (this.compact()) return;
       this.reference(this.api.countries)
         .pipe(takeUntilDestroyed(this.destroy))
         .subscribe((data) => this.countries.set(data));
@@ -179,6 +194,26 @@ export class SearchForm {
     if (this.base.controls.purpose.value !== 'rent') this.base.controls.rental_period.setValue('');
   }
   protected updateCountry() {
+    this.base.controls.governorate.setValue('');
+    this.updateGovernorate();
+  }
+  protected updateGovernorate() {
+    this.base.controls.location_ids.setValue([]);
+    this.locationTrail.set([]);
+    this.page.set(1);
+  }
+
+  protected readonly canBrowse = computed(() => {
+    const ids = this.selectedLocations();
+    return this.governorate() && ids.length === 1
+      ? this.hierarchy().find(
+          ({ location }) => location.id === ids[0] && location.location_type !== 'district',
+        )?.location
+      : undefined;
+  });
+
+  protected browseLocation(location?: Location) {
+    this.locationTrail.update((trail) => (location ? [...trail, location] : trail.slice(0, -1)));
     this.base.controls.location_ids.setValue([]);
     this.page.set(1);
   }
@@ -212,6 +247,11 @@ export class SearchForm {
         !this.definitions().length && raw.property_type_id === this.restoredType
           ? [...this.initialCriteria]
           : criteria,
+      location_ids: raw.location_ids.length
+        ? raw.location_ids
+        : this.locationTrail()
+            .slice(-1)
+            .map((location) => location.id),
       page: 1,
     };
     if (next.sort.startsWith('price_') && !hasPriceContext(next)) next.sort = 'newest';

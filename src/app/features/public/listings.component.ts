@@ -1,7 +1,16 @@
 import { Component, computed, effect, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
-import { combineLatest, distinctUntilChanged, map, of, startWith, Subject, switchMap } from 'rxjs';
+import {
+  catchError,
+  combineLatest,
+  distinctUntilChanged,
+  map,
+  of,
+  startWith,
+  Subject,
+  switchMap,
+} from 'rxjs';
 import { Locale } from '../../core/locale';
 import { LoadingIndicator } from '../../shared/loading-indicator';
 import { RequestFeedback } from '../../shared/request-feedback';
@@ -25,6 +34,7 @@ const chipKeys = {
   keyword: 'keyword',
   property_type_id: 'type',
   country_id: 'country',
+  governorate: 'governorate',
   location_ids: 'location',
   currency_id: 'currency',
   min_price: 'minPrice',
@@ -51,7 +61,10 @@ export class ListingsComponent {
     requireSync: true,
   });
   protected readonly query = computed(() => searchQuery(this.state()));
-  protected readonly mapQuery = computed(() => searchQuery(this.state(), 'map'));
+  protected readonly mapQuery = computed(() => searchQuery({ ...this.state(), page: 1 }));
+  protected readonly governorates = toSignal(this.api.governorates.pipe(catchError(() => of([]))), {
+    initialValue: [],
+  });
   protected readonly invalid = computed(() => searchError(this.state()));
   protected readonly sortOptions = sortOptions;
   protected readonly priceSortable = computed(() => hasPriceContext(this.state()));
@@ -64,6 +77,12 @@ export class ListingsComponent {
       if (!value || (Array.isArray(value) && !value.length)) return [];
       let label: string | number = Array.isArray(value) ? value.length : value;
       if (key === 'purpose') label = this.locale.t(current.purpose === 'rent' ? 'rent' : 'sale');
+      if (key === 'governorate')
+        label =
+          catalogName(
+            this.governorates().find((item) => item.id === value),
+            language,
+          ) ?? label;
       if (key === 'property_type_id' && catalog.kind === 'ready')
         label =
           catalogName(
@@ -89,6 +108,7 @@ export class ListingsComponent {
   });
   protected readonly catalog = toSignal(readState(this.api.displayCatalog), { requireSync: true });
   protected readonly mobile = signal(false);
+  protected readonly listView = signal(false);
   protected readonly refresh = new Subject<void>();
   protected readonly result = toSignal(
     combineLatest([
@@ -127,6 +147,7 @@ export class ListingsComponent {
     const query = searchQuery(this.state());
     const parameter = key === 'location_ids' || key === 'amenity_ids' ? key + '[]' : key;
     delete query[parameter];
+    if (key === 'governorate') delete query['location_ids[]'];
     delete query['page'];
     if (key === 'property_type_id') delete query['attributes'];
     if (key === 'purpose') delete query['rental_period'];

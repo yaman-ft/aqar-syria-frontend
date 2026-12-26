@@ -8,14 +8,23 @@ article,
   height: 100%;
 }
 .listing {
-  display: block;
+  display: var(--listing-layout, block);
+  grid-template-columns: minmax(75px, 30%) minmax(0, 1fr);
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 17px;
+  border-radius: 10px;
   overflow: clip;
   transition:
     box-shadow var(--motion),
     border-color var(--motion);
+}
+article {
+  position: relative;
+}
+app-favorite-action {
+  position: absolute;
+  inset-inline-end: 0.45rem;
+  inset-block-start: 0.45rem;
 }
 .listing:hover {
   box-shadow: var(--shadow);
@@ -57,8 +66,8 @@ article,
 }
 .listing-text {
   display: grid;
-  gap: 0.55rem;
-  padding: 1rem;
+  gap: 0.35rem;
+  padding: 0.75rem;
 }
 .price {
   color: var(--primary-hover);

@@ -7,7 +7,7 @@ import { MarketHeader } from './market-header';
 @Component({
   imports: [RouterOutlet, MarketHeader],
   template:
-    '<app-market-header [compact]="true" /><main id="main-content" tabindex="-1" class="min-h-[82vh]"><router-outlet /></main>',
+    '<app-market-header /><main id="main-content" tabindex="-1" class="min-h-[82vh]"><router-outlet /></main>',
 })
 export class AccountLayout {
   constructor() {
@@ -17,15 +17,16 @@ export class AccountLayout {
     const router = inject(Router);
     effect(() => {
       router.lastSuccessfulNavigation();
-      const path =
-        route.snapshot.routeConfig?.path === 'dashboard'
-          ? '/dashboard'
-          : route.firstChild?.snapshot.routeConfig?.path === 'signup'
-            ? '/auth/signup'
-            : '/auth/login';
+      const child = route.firstChild?.snapshot.routeConfig?.path;
+      const resetLink = route.snapshot.routeConfig?.path === 'reset-password';
+      const path = resetLink ? '/reset-password' : '/auth/' + (child || 'login');
       seo.set({
         title: locale.t(
-          path === '/dashboard' ? 'dashboard' : path === '/auth/signup' ? 'signup' : 'login',
+          child === 'signup'
+            ? 'signup'
+            : (child && child !== 'login') || resetLink
+              ? 'forgotPassword'
+              : 'login',
         ),
         description: '',
         path,

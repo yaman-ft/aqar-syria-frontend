@@ -7,7 +7,7 @@
   background: var(--mist);
 }
 .map-canvas {
-  height: clamp(390px, 65vh, 680px);
+  height: var(--map-height, clamp(390px, 65vh, 680px));
   background: #e8f1ef;
 }
 .tools {
@@ -35,7 +35,7 @@
 }
 @media (max-width: 750px) {
   .map-canvas {
-    height: 54vh;
+    height: var(--map-height, 54vh);
     min-height: 320px;
   }
 }
