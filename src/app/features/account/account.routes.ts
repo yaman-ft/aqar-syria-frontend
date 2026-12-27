@@ -27,8 +27,9 @@ export const accountRoutes: Routes = [
   {
     path: 'owner',
     canActivate: [workspaceGuard('owner_workspace')],
-    data: { workspace: 'owner' },
-    loadComponent: () => import('./workspace-overview').then((m) => m.WorkspaceOverview),
+    canActivateChild: [workspaceGuard('owner_workspace')],
+    loadComponent: () => import('../owner/owner-shell').then((m) => m.OwnerShell),
+    loadChildren: () => import('../owner/owner.routes').then((m) => m.ownerRoutes),
   },
   {
     path: 'organization',

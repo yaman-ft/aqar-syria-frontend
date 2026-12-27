@@ -1,5 +1,12 @@
 import { MarketplaceCapability } from '../api/models';
 
+const ownerPaths = [
+  /^\/account\/owner(?:\/(?:properties|listings|properties\/new|listings\/new|renewals|verification|contact-requests))?$/,
+  /^\/account\/owner\/properties\/[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}(?:\/(?:edit|media|verification))?$/,
+  /^\/account\/owner\/listings\/[1-9]\d{0,15}(?:\/(?:edit|history))?$/,
+  /^\/account\/owner\/contact-requests\/[1-9]\d{0,15}$/,
+];
+
 export function authorizedReturn(
   url: string | null,
   has: (capability: MarketplaceCapability) => boolean,
@@ -8,7 +15,7 @@ export function authorizedReturn(
   const [path] = url.split(/[?#]/, 1);
   if (/^\/(?:listings(?:\/[a-z0-9-]{1,160})?|map|home|about-us)?$/.test(path)) return url;
   if (/^\/account\/(?:profile|security|notifications)$/.test(path)) return url;
-  if (path === '/account/owner' && has('owner_workspace')) return url;
+  if (has('owner_workspace') && ownerPaths.some((pattern) => pattern.test(path))) return url;
   if (path === '/account/organization' && has('organization_workspace')) return url;
   if (path === '/account/favorites' && has('listing_favorites')) return url;
   if (/^\/account\/contact-requests(?:\/[1-9]\d{0,15})?$/.test(path) && has('contact_requests'))

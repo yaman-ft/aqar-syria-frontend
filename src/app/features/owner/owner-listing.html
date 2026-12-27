@@ -1,0 +1,223 @@
+<header class="owner-heading">
+  <h1 dir="auto">{{ listing()?.title ?? tr('الإعلان', 'Listing') }}</h1>
+  @if (listing(); as record) {
+    <div class="owner-actions">
+      <a class="button secondary" [routerLink]="base">{{
+        tr('معاينة الإعلان', 'Listing preview')
+      }}</a>
+      <a class="button secondary" [routerLink]="[...base, 'history']">{{
+        tr('السجل', 'History')
+      }}</a>
+      @if (record.publication_status === 'draft' || record.publication_status === 'rejected') {
+        <a class="button" [routerLink]="[...base, 'edit']">{{
+          tr('تعديل الإعلان', 'Edit listing')
+        }}</a>
+      }
+      <button
+        type="button"
+        class="button secondary"
+        [disabled]="busy() || loading()"
+        (click)="reload()"
+      >
+        {{ tr('تحديث الحالة', 'Refresh status') }}
+      </button>
+    </div>
+  }
+</header>
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (listing(); as record) {
+  @if (historyMode) {
+    <div class="owner-stack">
+      <nav class="owner-actions" [attr.aria-label]="tr('أنواع السجل', 'History categories')">
+        @for (option of kinds; track option) {
+          <button
+            class="button secondary"
+            [attr.aria-pressed]="kind() === option"
+            (click)="choose(option)"
+          >
+            {{ tr(historyLabels[option].ar, historyLabels[option].en) }}
+          </button>
+        }
+      </nav>
+      @for (row of history()?.data; track row.id) {
+        <article class="card owner-card">
+          @if (row.new_status) {
+            <p>
+              {{ row.old_status ? label(row.old_status, locale.current()) + ' → ' : ''
+              }}{{ label(row.new_status, locale.current()) }}
+            </p>
+          }
+          @if (row.decision || row.status) {
+            <p>{{ label(row.decision || row.status || '', locale.current()) }}</p>
+          }
+          @if (row.old_price || row.new_price) {
+            <p>
+              <bdi
+                >{{ row.old_price }} {{ currency(row.old_currency_id) }} → {{ row.new_price }}
+                {{ currency(row.new_currency_id) }}</bdi
+              >
+            </p>
+          }
+          @if (row.reason && (kind() !== 'renewals' || row.status === 'rejected')) {
+            <p dir="auto">{{ row.reason }}</p>
+          }
+          @if (row.new_expires_at) {
+            <p>
+              {{ tr('الانتهاء الجديد', 'New expiration') }} ·
+              {{ row.new_expires_at | date: 'medium' : undefined : locale.current() }}
+            </p>
+          }
+          <time>{{
+            row.changed_at || row.reviewed_at || row.requested_at || row.reviewed_at
+              | date: 'medium' : undefined : locale.current()
+          }}</time>
+        </article>
+      } @empty {
+        @if (!loading()) {
+          <p>{{ tr('لا توجد سجلات', 'No history entries') }}</p>
+        }
+      }
+      <div class="owner-pagination">
+        <button
+          class="button secondary"
+          [disabled]="loading() || page() === 1"
+          (click)="page.update((value) => value - 1)"
+        >
+          {{ tr('السابق', 'Previous') }}
+        </button>
+        <button
+          class="button secondary"
+          [disabled]="loading() || !history()?.next_page_url"
+          (click)="page.update((value) => value + 1)"
+        >
+          {{ tr('التالي', 'Next') }}
+        </button>
+      </div>
+    </div>
+  } @else {
+    <section class="owner-stack">
+      <article class="card owner-card">
+        <span class="owner-badge">{{ label(status(), locale.current()) }}</span>
+        @if (!record.publicly_visible || status() !== 'published') {
+          <p>
+            {{
+              tr(
+                'معاينة خاصة · الإعلان غير متاح للجمهور',
+                'Private preview · Listing unavailable to the public'
+              )
+            }}
+          </p>
+        } @else {
+          <a class="text-link" [routerLink]="['/listings', record.slug]">{{
+            tr('فتح الإعلان العام', 'Open public listing')
+          }}</a>
+        }
+        <p class="owner-stat">
+          <bdi>{{ record.price }} {{ currency(record.currency_id) }}</bdi>
+        </p>
+        <p>
+          {{ label(record.purpose, locale.current()) }}
+          @if (record.rental_period) {
+            · {{ record.rental_period }}
+          }
+        </p>
+        <p class="owner-description" dir="auto">{{ record.description }}</p>
+        <p dir="auto">{{ record.advertiser_relationship }}</p>
+        @if (record.published_at) {
+          <p>
+            {{ tr('النشر', 'Published') }} ·
+            {{ record.published_at | date: 'medium' : undefined : locale.current() }}
+          </p>
+        }
+        @if (record.expires_at) {
+          <p>
+            {{ tr('الانتهاء', 'Expiration') }} ·
+            {{ record.expires_at | date: 'medium' : undefined : locale.current() }}
+          </p>
+        }
+        @if (remaining(); as time) {
+          <p>{{ time }}</p>
+        }
+        @if (reviewReason(); as reason) {
+          <p class="owner-error" dir="auto">{{ reason }}</p>
+        }
+        @if (pendingRenewal()) {
+          <p>{{ tr('طلب التجديد قيد المراجعة', 'Renewal awaiting review') }}</p>
+        }
+        @if (property(); as item) {
+          <a class="text-link" [routerLink]="['/account/owner/properties', item.id]"
+            >{{ tr('العقار', 'Property') }} · {{ item.total_area }} m²</a
+          >
+          @if (typeName(item.property_type_id); as type) {
+            <p>{{ type }}</p>
+          }
+          @if (
+            item.location_visibility === 'approximate' &&
+            item.public_latitude &&
+            item.public_longitude
+          ) {
+            <p>
+              {{ tr('الموقع العام التقريبي', 'Approximate public location') }} ·
+              <bdi>{{ item.public_latitude }}, {{ item.public_longitude }}</bdi>
+            </p>
+          }
+          @for (amenity of amenities(); track amenity.id) {
+            @if (item.amenity_ids.includes(amenity.id)) {
+              <span class="owner-badge">{{ name(amenity) }}</span>
+            }
+          }
+        }
+      </article>
+      @if (images().length) {
+        <section class="card owner-card">
+          <h2>
+            {{
+              record.uses_media_snapshot
+                ? tr('صور الإعلان عند الإرسال', 'Submitted listing images')
+                : tr('معرض العقار الحالي', 'Current property gallery')
+            }}
+          </h2>
+          <div class="owner-grid">
+            @for (image of images(); track image.id) {
+              <img
+                class="owner-photo"
+                [src]="thumbnail(record, image)"
+                [alt]="image.alt_text ?? ''"
+                loading="lazy"
+              />
+            }
+          </div>
+        </section>
+      }
+      <div class="owner-actions">
+        @if (status() === 'draft') {
+          <button class="button" [disabled]="busy() || loading()" (click)="act('submit')">
+            {{ tr('إرسال للمراجعة', 'Submit for review') }}
+          </button>
+        }
+        @if (canRenew()) {
+          <button class="button" [disabled]="busy() || loading()" (click)="act('renew')">
+            {{ tr('طلب التجديد', 'Request renewal') }}
+          </button>
+        }
+        @if (status() !== 'closed' && status() !== 'archived') {
+          <button class="button secondary" [disabled]="busy() || loading()" (click)="act('close')">
+            {{ tr('إغلاق الإعلان', 'Close listing') }}
+          </button>
+          <button
+            class="button secondary"
+            [disabled]="busy() || loading()"
+            (click)="act('archive')"
+          >
+            {{ tr('أرشفة الإعلان', 'Archive listing') }}
+          </button>
+        }
+        @if (status() === 'draft' || status() === 'archived' || status() === 'closed') {
+          <button class="button secondary" [disabled]="busy() || loading()" (click)="remove()">
+            {{ tr('حذف الإعلان', 'Delete listing') }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+}

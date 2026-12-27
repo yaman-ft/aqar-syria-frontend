@@ -1,0 +1,288 @@
+<header class="owner-heading">
+  <h1>{{ id ? tr('تعديل العقار', 'Edit property') : tr('إضافة عقار', 'Add property') }}</h1>
+</header>
+@if (loading()) {
+  <p role="status">{{ tr('جارٍ التحميل…', 'Loading…') }}</p>
+}
+@if (error(); as problem) {
+  <p role="alert" class="owner-error">{{ locale.t(problem) }}</p>
+}
+@for (field of fields() | keyvalue; track field.key) {
+  <p role="alert" class="owner-error">{{ field.key }} · {{ field.value.join(' ') }}</p>
+}
+@if (!id || property()) {
+  <form class="card owner-form" [formGroup]="form" (ngSubmit)="save()">
+    <nav class="owner-actions" [attr.aria-label]="tr('خطوات العقار', 'Property steps')">
+      @for (item of steps; track item.en; let i = $index) {
+        <button
+          type="button"
+          class="button"
+          [class.secondary]="step() !== i"
+          [attr.aria-current]="step() === i ? 'step' : null"
+          (click)="step.set(i)"
+        >
+          {{ tr(item.ar, item.en) }}
+        </button>
+      }
+    </nav>
+    @switch (step()) {
+      @case (0) {
+        <label
+          >{{ tr('نوع العقار', 'Property type') }}
+          <select formControlName="property_type_id" (change)="chooseType()" required>
+            <option [ngValue]="null">{{ tr('اختر النوع', 'Select a type') }}</option>
+            @for (type of types(); track type.id) {
+              <option [ngValue]="type.id">{{ name(type) }}</option>
+            }
+          </select>
+        </label>
+      }
+      @case (1) {
+        <p>
+          {{
+            tr(
+              'يبقى العنوان والإحداثيات الدقيقة خاصة. يستخدم العرض التقريبي مركزاً معتمداً من الدليل عند توفره.',
+              'The address and exact coordinates stay private. Approximate visibility uses a trusted catalog center when available.'
+            )
+          }}
+        </p>
+        @if (form.controls.location_id.value) {
+          <div class="owner-actions">
+            @for (location of locationTrail(); track location.id) {
+              <span>{{ name(location) }}</span>
+            }
+            @if (!locationTrail().length) {
+              <bdi>{{ form.controls.location_id.value }}</bdi>
+            }
+            <button type="button" class="button secondary" (click)="resetLocation()">
+              {{ tr('تغيير الموقع', 'Change location') }}
+            </button>
+          </div>
+        }
+        @if (locationOptions().length) {
+          <label
+            >{{
+              locationTrail().length
+                ? tr('موقع أكثر تحديداً', 'More specific location')
+                : tr('المحافظة', 'Governorate')
+            }}
+            <select (change)="chooseLocation($event)">
+              <option value="">{{ tr('اختر الموقع', 'Select a location') }}</option>
+              @for (location of locationOptions(); track location.id) {
+                <option [value]="location.id">{{ name(location) }}</option>
+              }
+            </select>
+          </label>
+        }
+        <label
+          >{{ tr('العنوان الخاص', 'Private address') }}<input formControlName="private_address"
+        /></label>
+        <div class="owner-grid">
+          <label
+            >{{ tr('خط العرض الخاص', 'Private latitude')
+            }}<input dir="ltr" inputmode="decimal" formControlName="private_latitude"
+          /></label>
+          <label
+            >{{ tr('خط الطول الخاص', 'Private longitude')
+            }}<input dir="ltr" inputmode="decimal" formControlName="private_longitude"
+          /></label>
+        </div>
+        <button
+          class="button secondary justify-self-start"
+          type="button"
+          [attr.aria-expanded]="showMap()"
+          (click)="showMap.update((value) => !value)"
+        >
+          {{ tr('خريطة الإحداثيات الخاصة', 'Private coordinate map') }}
+        </button>
+        @if (showMap()) {
+          <p>
+            {{
+              tr(
+                'انقر على الخريطة لاختيار نقطة خاصة أو أدخل الإحداثيات يدوياً.',
+                'Click the map to choose a private point, or enter coordinates manually.'
+              )
+            }}
+          </p>
+          <app-map-canvas [pins]="privatePin()" (picked)="pick($event)" />
+        }
+        <label
+          >{{ tr('ظهور الموقع', 'Location visibility') }}
+          <select formControlName="location_visibility">
+            <option value="private">{{ tr('خاص', 'Private') }}</option>
+            <option value="approximate">{{ tr('موقع تقريبي', 'Approximate location') }}</option>
+          </select>
+        </label>
+      }
+      @case (2) {
+        <div class="owner-grid">
+          <label
+            >{{ tr('المساحة الإجمالية (م²)', 'Total area (m²)')
+            }}<input inputmode="decimal" formControlName="total_area" required
+          /></label>
+          <label
+            >{{ tr('المساحة الصافية (م²)', 'Net area (m²)')
+            }}<input inputmode="decimal" formControlName="net_area"
+          /></label>
+        </div>
+        <fieldset [formGroup]="attributes" class="owner-grid">
+          <legend>{{ tr('مواصفات النوع', 'Type specifications') }}</legend>
+          @for (definition of definitions(); track definition.id) {
+            <label [attr.for]="'owner-attribute-' + definition.id">
+              <span
+                >{{ name(definition) }} {{ definition.unit }}
+                @if (definition.is_required) {
+                  *
+                }
+              </span>
+              @switch (definition.data_type) {
+                @case ('boolean') {
+                  <select
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  >
+                    <option [ngValue]="null">{{ tr('غير محدد', 'Unspecified') }}</option>
+                    <option [ngValue]="true">{{ tr('نعم', 'Yes') }}</option>
+                    <option [ngValue]="false">{{ tr('لا', 'No') }}</option>
+                  </select>
+                }
+                @case ('single_select') {
+                  <select
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  >
+                    <option [ngValue]="null">{{ tr('غير محدد', 'Unspecified') }}</option>
+                    @for (option of definition.options; track option.id) {
+                      <option [ngValue]="option.id">{{ name(option) }}</option>
+                    }
+                  </select>
+                }
+                @case ('multi_select') {
+                  <select
+                    multiple
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  >
+                    @for (option of definition.options; track option.id) {
+                      <option [ngValue]="option.id">{{ name(option) }}</option>
+                    }
+                  </select>
+                }
+                @case ('integer') {
+                  <input
+                    type="number"
+                    step="1"
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                    [attr.min]="definition.min_value"
+                    [attr.max]="definition.max_value"
+                  />
+                }
+                @case ('decimal') {
+                  <input
+                    inputmode="decimal"
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  />
+                }
+                @case ('date') {
+                  <input
+                    type="date"
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  />
+                }
+                @default {
+                  <input
+                    maxlength="4000"
+                    [formControlName]="definition.id"
+                    [id]="'owner-attribute-' + definition.id"
+                  />
+                }
+              }
+              @if (
+                attributes.controls[definition.id].touched &&
+                attributes.controls[definition.id].invalid
+              ) {
+                <span class="owner-error">
+                  {{ tr('تحقق من القيمة', 'Check this value') }}
+                  @if (definition.min_value !== null || definition.max_value !== null) {
+                    <bdi>{{ definition.min_value ?? '—' }} – {{ definition.max_value ?? '—' }}</bdi>
+                  }
+                </span>
+              }
+            </label>
+          }
+        </fieldset>
+      }
+      @case (3) {
+        <div class="owner-grid">
+          @for (amenity of amenities(); track amenity.id) {
+            <label
+              ><span
+                ><input
+                  type="checkbox"
+                  [checked]="form.controls.amenity_ids.value.includes(amenity.id)"
+                  (change)="toggleAmenity(amenity.id, $event)"
+                />
+                {{ name(amenity) }}</span
+              ></label
+            >
+          }
+        </div>
+      }
+      @case (4) {
+        <dl class="owner-grid">
+          @if (selectedType(); as type) {
+            <div>
+              <dt>{{ tr('نوع العقار', 'Property type') }}</dt>
+              <dd>{{ name(type) }}</dd>
+            </div>
+          }
+          @if (locationTrail().at(-1); as location) {
+            <div>
+              <dt>{{ tr('الموقع', 'Location') }}</dt>
+              <dd>{{ name(location) }}</dd>
+            </div>
+          }
+          <div>
+            <dt>{{ tr('المساحة الإجمالية', 'Total area') }}</dt>
+            <dd>{{ form.controls.total_area.value || '—' }} m²</dd>
+          </div>
+        </dl>
+        <label
+          >{{ tr('إتاحة العقار', 'Property availability') }}
+          <select formControlName="availability_status">
+            @for (status of availability; track status) {
+              <option [value]="status">{{ label(status, locale.current()) }}</option>
+            }
+          </select>
+        </label>
+        <p>
+          {{
+            tr(
+              'تُدار الصور والإعلانات بعد حفظ العقار.',
+              'Manage images and create listings after the property is saved.'
+            )
+          }}
+        </p>
+      }
+    }
+    <div class="owner-actions">
+      @if (step() > 0) {
+        <button type="button" class="button secondary" (click)="step.update((value) => value - 1)">
+          {{ tr('السابق', 'Previous') }}
+        </button>
+      }
+      @if (step() < steps.length - 1) {
+        <button type="button" class="button" (click)="step.update((value) => value + 1)">
+          {{ tr('التالي', 'Next') }}
+        </button>
+      } @else {
+        <button type="submit" class="button" [disabled]="busy() || loading()">
+          {{ tr('حفظ العقار', 'Save property') }}
+        </button>
+      }
+    </div>
+  </form>
+}

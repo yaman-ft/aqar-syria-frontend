@@ -40,6 +40,9 @@ import { NotificationCount } from '../account/notification-count';
             }
           </a>
           @if (permissions.has('owner_workspace')) {
+            <a class="button secondary" routerLink="/account/owner/properties/new">{{
+              locale.t('ownerAddProperty')
+            }}</a>
             <a class="button secondary" routerLink="/account/owner">{{
               locale.t('ownerWorkspace')
             }}</a>

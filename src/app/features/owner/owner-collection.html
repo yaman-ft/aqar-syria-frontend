@@ -1,0 +1,113 @@
+<header class="owner-heading">
+  <h1>
+    {{ verificationMode ? tr('توثيق العقارات', 'Property verification') : tr(title.ar, title.en) }}
+  </h1>
+  @if (!verificationMode && (kind === 'properties' || kind === 'listings')) {
+    <a class="button" routerLink="new">{{
+      kind === 'properties' ? tr('إضافة عقار', 'Add property') : tr('إنشاء إعلان', 'Create listing')
+    }}</a>
+  }
+</header>
+@if (kind === 'properties') {
+  <div class="owner-grid mb-4">
+    <label
+      >{{ tr('نوع العقار', 'Property type') }}
+      <select class="owner-filter" (change)="propertyFilter('property_type_id', $event)">
+        <option value="">{{ tr('جميع الأنواع', 'All types') }}</option>
+        @for (type of types(); track type.id) {
+          <option [value]="type.id">{{ name(type) }}</option>
+        }
+      </select>
+    </label>
+    <label
+      >{{ tr('المحافظة', 'Governorate') }}
+      <select class="owner-filter" (change)="propertyFilter('governorate_id', $event)">
+        <option value="">{{ tr('جميع المحافظات', 'All governorates') }}</option>
+        @for (region of regions(); track region.id) {
+          <option [value]="region.id">{{ name(region) }}</option>
+        }
+      </select>
+    </label>
+    <label
+      >{{ tr('الإتاحة', 'Availability') }}
+      <select class="owner-filter" (change)="propertyFilter('availability_status', $event)">
+        <option value="">{{ tr('جميع الحالات', 'All states') }}</option>
+        @for (state of availability; track state) {
+          <option [value]="state">{{ label(state, locale.current()) }}</option>
+        }
+      </select>
+    </label>
+  </div>
+}
+@if (filters.length) {
+  <label class="block mb-4"
+    >{{ tr('الحالة', 'Status') }}
+    <select class="owner-filter" (change)="filter($event)">
+      <option value="">{{ tr('جميع الحالات', 'All statuses') }}</option>
+      @for (choice of filters; track choice) {
+        <option [value]="choice">{{ label(choice, locale.current()) }}</option>
+      }
+    </select>
+  </label>
+}
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (!loading() && !error()) {
+  <div class="owner-grid owner-records">
+    @for (row of rows(); track row.id) {
+      <article class="card owner-card">
+        @if (row.photo) {
+          <img class="owner-photo" [src]="row.photo" alt="" loading="lazy" />
+        }
+        <h2>
+          <a class="text-link" [routerLink]="rowLink(row)" dir="auto">{{ row.title }}</a>
+        </h2>
+        <span class="owner-badge">{{ label(row.status, locale.current()) }}</span>
+        @if (row.verification) {
+          <span class="owner-badge">{{ label(row.verification, locale.current()) }}</span>
+        }
+        @if (row.review) {
+          <p>{{ tr('المراجعة', 'Review') }} · {{ label(row.review, locale.current()) }}</p>
+        }
+        @if (row.renewal) {
+          <p>{{ tr('التجديد', 'Renewal') }} · {{ label(row.renewal, locale.current()) }}</p>
+        }
+        @if (row.details) {
+          <p dir="auto">{{ row.details }}</p>
+        }
+        @if (row.reason) {
+          <p dir="auto">{{ row.reason }}</p>
+        }
+        @if (row.date) {
+          <time>{{ row.date | date: 'medium' : undefined : locale.current() }}</time>
+        }
+        @if (row.expires) {
+          <p>
+            {{ tr('الانتهاء', 'Expiration') }} ·
+            {{ row.expires | date: 'medium' : undefined : locale.current() }}
+          </p>
+        }
+      </article>
+    } @empty {
+      <p class="card">{{ tr('لا توجد نتائج', 'No results') }}</p>
+    }
+  </div>
+}
+<div class="owner-pagination mt-4">
+  <button
+    class="button secondary"
+    type="button"
+    [disabled]="page() === 1 || loading()"
+    (click)="page.update((value) => value - 1)"
+  >
+    {{ tr('السابق', 'Previous') }}
+  </button>
+  <span>{{ page() }}</span>
+  <button
+    class="button secondary"
+    type="button"
+    [disabled]="!next() || loading() || !!error()"
+    (click)="page.update((value) => value + 1)"
+  >
+    {{ tr('التالي', 'Next') }}
+  </button>
+</div>

@@ -1,0 +1,58 @@
+<header class="owner-heading">
+  <h1>{{ tr('طلب التواصل', 'Contact request') }} #{{ id }}</h1>
+</header>
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (contact(); as request) {
+  <div class="owner-stack">
+    <article class="card owner-card">
+      <a class="text-link" [routerLink]="['/account/owner/listings', request.listing_id]"
+        >{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</a
+      >
+      <span class="owner-badge">{{ label(request.status, locale.current()) }}</span>
+      <p class="owner-description" dir="auto">{{ request.message }}</p>
+      @if (request.shared_contact) {
+        <p>
+          <bdi>{{ request.shared_contact }}</bdi>
+        </p>
+      }
+      <time>{{ request.created_at | date: 'medium' : undefined : locale.current() }}</time>
+      @if (request.status !== 'closed') {
+        <div class="owner-actions">
+          @if (request.status === 'new') {
+            <button class="button secondary" [disabled]="busy()" (click)="setStatus('contacted')">
+              {{ tr('تم التواصل', 'Mark contacted') }}
+            </button>
+          }
+          <button class="button secondary" [disabled]="busy()" (click)="setStatus('closed')">
+            {{ tr('إغلاق الطلب', 'Close request') }}
+          </button>
+        </div>
+      }
+    </article>
+    <section class="card owner-card">
+      <h2>{{ tr('سجل الحالة', 'Status history') }}</h2>
+      @for (change of request.status_changes; track $index) {
+        <p>
+          {{ label(change.to_status, locale.current()) }} ·
+          {{ change.created_at | date: 'medium' : undefined : locale.current() }}
+        </p>
+      }
+    </section>
+    <section class="card owner-card">
+      <h2>{{ tr('ملاحظات خاصة', 'Private notes') }}</h2>
+      @for (note of request.notes; track note.id) {
+        <p class="owner-description" dir="auto">{{ note.body }}</p>
+        <time>{{ note.created_at | date: 'medium' : undefined : locale.current() }}</time>
+      }
+      <form class="owner-form" (submit)="$event.preventDefault(); addNote()">
+        <label
+          >{{ tr('إضافة ملاحظة خاصة', 'Add a private note') }}
+          <textarea [formControl]="note" maxlength="1000" required></textarea>
+        </label>
+        <button type="submit" class="button justify-self-start" [disabled]="note.invalid || busy()">
+          {{ tr('حفظ الملاحظة', 'Save note') }}
+        </button>
+      </form>
+    </section>
+  </div>
+}

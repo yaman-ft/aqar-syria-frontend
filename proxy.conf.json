@@ -1,4 +1,6 @@
 {
+  "/api/v1/advertiser/**": { "target": "http://localhost:8000" },
+  "/api/v1/verifications/**": { "target": "http://localhost:8000" },
   "/api/v1/listings": { "target": "http://localhost:8000" },
   "/api/v1/listings/**": { "target": "http://localhost:8000" },
   "/api/v1/locations": { "target": "http://localhost:8000" },

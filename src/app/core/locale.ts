@@ -1,4 +1,4 @@
-﻿import { DOCUMENT } from '@angular/common';
+import { DOCUMENT } from '@angular/common';
 import { inject, Injectable, signal } from '@angular/core';
 
 const en = {
@@ -137,6 +137,12 @@ const en = {
   employeeRole: 'Company employee',
   companyAdminRole: 'Company administrator',
   organizationWorkspace: 'Organization workspace',
+  ownerProperties: 'My properties',
+  ownerListings: 'My listings',
+  ownerAddProperty: 'Add property',
+  ownerRenewals: 'Renewal requests',
+  ownerVerification: 'Property verification',
+  ownerContacts: 'Incoming contact requests',
   ownerWorkspace: 'Owner workspace',
   seekerWorkspace: 'Seeker workspace',
   profileInformation: 'Personal information',
@@ -503,6 +509,12 @@ const ar: Messages = {
   employeeRole: 'موظف الشركة',
   companyAdminRole: 'مدير الشركة',
   organizationWorkspace: 'مساحة المؤسسة',
+  ownerProperties: 'عقاراتي',
+  ownerListings: 'إعلاناتي',
+  ownerAddProperty: 'إضافة عقار',
+  ownerRenewals: 'طلبات التجديد',
+  ownerVerification: 'توثيق العقارات',
+  ownerContacts: 'طلبات التواصل الواردة',
   ownerWorkspace: 'مساحة المالك',
   seekerWorkspace: 'مساحة الباحث عن عقار',
   profileInformation: 'المعلومات الشخصية',

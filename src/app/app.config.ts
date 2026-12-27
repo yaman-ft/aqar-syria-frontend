@@ -1,13 +1,16 @@
-import { DOCUMENT } from '@angular/common';
+import { DOCUMENT, registerLocaleData } from '@angular/common';
+import arabicLocale from '@angular/common/locales/ar';
 import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
+  RouteReuseStrategy,
   provideRouter,
   withInMemoryScrolling,
   withViewTransitions,
 } from '@angular/router';
 import { routes } from './app.routes';
+import { OwnerRouteReuse } from './features/owner/owner-route-reuse';
 
 function routePath(snapshot: ActivatedRouteSnapshot): string {
   return [
@@ -16,9 +19,12 @@ function routePath(snapshot: ActivatedRouteSnapshot): string {
   ].join('/');
 }
 
+registerLocaleData(arabicLocale);
+
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
+    { provide: RouteReuseStrategy, useClass: OwnerRouteReuse },
     provideRouter(
       routes,
       withInMemoryScrolling({ scrollPositionRestoration: 'enabled', anchorScrolling: 'enabled' }),

@@ -1,0 +1,227 @@
+<header class="owner-heading">
+  <h1>
+    {{
+      mode === 'media'
+        ? tr('صور العقار', 'Property images')
+        : mode === 'verification'
+          ? tr('توثيق العقار', 'Property verification')
+          : tr('تفاصيل العقار', 'Property details')
+    }}
+  </h1>
+  @if (property()) {
+    <div class="owner-actions">
+      <a class="button secondary" [routerLink]="base">{{ tr('التفاصيل', 'Details') }}</a>
+      <a class="button secondary" [routerLink]="[...base, 'edit']">{{ tr('تعديل', 'Edit') }}</a>
+      <a class="button secondary" [routerLink]="[...base, 'media']">{{ tr('الصور', 'Images') }}</a>
+      <a class="button secondary" [routerLink]="[...base, 'verification']">{{
+        tr('التوثيق', 'Verification')
+      }}</a>
+      <a class="button" routerLink="/account/owner/listings/new" [queryParams]="{ property: id }">{{
+        tr('إنشاء إعلان', 'Create listing')
+      }}</a>
+    </div>
+  }
+</header>
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (property(); as current) {
+  @switch (mode) {
+    @case ('media') {
+      <section class="owner-stack">
+        <div class="card owner-form">
+          <p>
+            {{
+              tr(
+                'قد تبقى صور الإعلان المعتمد على حالها بعد تعديل صور العقار.',
+                'An approved listing can retain its reviewed image selection after gallery changes.'
+              )
+            }}
+          </p>
+          <label
+            >{{ tr('اختيار صور JPEG أو PNG أو WebP', 'Select JPEG, PNG or WebP images') }}
+            <input
+              #imagePicker
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              (change)="select($event, true)"
+              [disabled]="busy() || loading() || uncertainUpload()"
+            />
+          </label>
+          <div class="owner-grid">
+            @for (preview of previews(); track preview.url) {
+              <div>
+                <img class="owner-photo" [src]="preview.url" [alt]="preview.file.name" /><bdi>{{
+                  preview.file.name
+                }}</bdi>
+              </div>
+            }
+          </div>
+          <div class="owner-actions">
+            @if (uncertainUpload()) {
+              <button class="button secondary" [disabled]="loading()" (click)="reload()">
+                {{ tr('تحقق من الصور المحفوظة', 'Check saved images') }}
+              </button>
+              <span>{{
+                tr(
+                  'تحقق من الصور التي وصلت قبل تحديد الملفات مجدداً.',
+                  'Check which images arrived before selecting files again.'
+                )
+              }}</span>
+            } @else {
+              <button
+                class="button"
+                [disabled]="busy() || loading() || !files().length"
+                (click)="upload(imagePicker)"
+              >
+                {{ tr('رفع الصور', 'Upload images') }}
+              </button>
+            }
+          </div>
+        </div>
+        <div class="owner-grid">
+          @for (image of images(); track image.id; let i = $index) {
+            <article class="card owner-card owner-form">
+              <img
+                class="owner-photo"
+                [src]="thumbnail(image)"
+                [alt]="image.alt_text ?? ''"
+                loading="lazy"
+              />
+              @if (image.is_cover) {
+                <span class="owner-badge">{{ tr('صورة الغلاف', 'Cover image') }}</span>
+              }
+              <label
+                >{{ tr('النص البديل', 'Alternative text') }}
+                <input #alt [value]="image.alt_text ?? ''" maxlength="300" />
+              </label>
+              <div class="owner-actions">
+                <button
+                  class="button secondary"
+                  [disabled]="busy() || loading()"
+                  (click)="saveAlt(image, alt.value)"
+                >
+                  {{ tr('حفظ النص', 'Save text') }}
+                </button>
+                @if (!image.is_cover) {
+                  <button
+                    class="button secondary"
+                    [disabled]="busy() || loading()"
+                    (click)="cover(image)"
+                  >
+                    {{ tr('تعيين كغلاف', 'Set cover') }}
+                  </button>
+                }
+                <button
+                  class="button secondary"
+                  [disabled]="busy() || loading() || i === 0"
+                  (click)="move(i, -1)"
+                >
+                  {{ tr('تحريك للأعلى', 'Move up') }}
+                </button>
+                <button
+                  class="button secondary"
+                  [disabled]="busy() || loading() || i === images().length - 1"
+                  (click)="move(i, 1)"
+                >
+                  {{ tr('تحريك للأسفل', 'Move down') }}
+                </button>
+                <button
+                  class="button secondary"
+                  [disabled]="busy() || loading()"
+                  (click)="deleteImage(image)"
+                >
+                  {{ tr('حذف الصورة', 'Delete image') }}
+                </button>
+              </div>
+            </article>
+          } @empty {
+            @if (!loading()) {
+              <p>{{ tr('لا توجد صور محفوظة', 'No saved images') }}</p>
+            }
+          }
+        </div>
+      </section>
+    }
+    @case ('verification') {
+      <section class="card owner-form">
+        <p>
+          {{
+            tr(
+              'تُراجع المستندات الخاصة بواسطة الإدارة. توثيق العقار لا يمنح موافقة على الإعلان أو ضماناً قانونياً للملكية.',
+              'Administrators review private documents. Property verification does not approve listings or guarantee legal ownership.'
+            )
+          }}
+        </p>
+        @if (verification(); as receipt) {
+          <span class="owner-badge">{{ label(receipt.status, locale.current()) }}</span>
+          @if (receipt.reason) {
+            <p dir="auto">{{ receipt.reason }}</p>
+          }
+          @for (document of receipt.documents; track document.id) {
+            <a
+              class="text-link"
+              [href]="'/api/v1/verifications/' + receipt.id + '/documents/' + document.id"
+              >{{ tr('تنزيل المستند', 'Download document') }} {{ $index + 1 }}</a
+            >
+          }
+        }
+        @if (
+          !loading() &&
+          verification()?.status !== 'pending_review' &&
+          verification()?.status !== 'verified'
+        ) {
+          <label
+            >{{ tr('المستندات الخاصة', 'Private documents') }}
+            <input
+              #documents
+              type="file"
+              accept="application/pdf,image/jpeg,image/png"
+              multiple
+              (change)="select($event, false)"
+            />
+          </label>
+          <button
+            class="button justify-self-start"
+            [disabled]="busy() || !files().length"
+            (click)="submitVerification(documents)"
+          >
+            {{ tr('إرسال طلب التوثيق', 'Submit verification request') }}
+          </button>
+        }
+        <button
+          type="button"
+          class="button secondary justify-self-start"
+          [disabled]="loading() || busy()"
+          (click)="reload()"
+        >
+          {{ tr('تحديث الحالة', 'Refresh status') }}
+        </button>
+      </section>
+    }
+    @default {
+      <article class="card owner-card">
+        <bdi>{{ current.id }}</bdi>
+        <span class="owner-badge">{{ label(current.availability_status, locale.current()) }}</span>
+        <p>{{ current.total_area }} {{ tr('م²', 'm²') }}</p>
+        <p>
+          {{ tr('العنوان الخاص', 'Private address') }} ·
+          <bdi>{{ current.private_address || '—' }}</bdi>
+        </p>
+        <p>
+          {{ tr('ظهور الموقع', 'Location visibility') }} ·
+          {{ label(current.location_visibility, locale.current()) }}
+        </p>
+        @if (verification(); as receipt) {
+          <p>{{ tr('التوثيق', 'Verification') }} · {{ label(receipt.status, locale.current()) }}</p>
+        }
+        <button
+          class="button secondary justify-self-start"
+          [disabled]="busy()"
+          (click)="deleteProperty()"
+        >
+          {{ tr('حذف العقار', 'Delete property') }}
+        </button>
+      </article>
+    }
+  }
+}

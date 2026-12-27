@@ -1,5 +1,7 @@
 # Marketplace project context
 
+The [Phase 16 checkpoint](docs/phase-16-progress.md) covers the personal owner workspace and its read API. See [owner workspace](docs/owner-workspace.md) for routes and authorization.
+
 The [Phase 15 checkpoint](docs/phase-15-progress.md) covers the seeker workspace, preference lifecycle, recommendation contract and browser evidence.
 
 ## Phase 14 baseline and live status

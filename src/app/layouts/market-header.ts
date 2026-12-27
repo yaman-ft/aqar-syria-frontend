@@ -23,6 +23,7 @@ export class MarketHeader {
   protected readonly permissions = inject(AuthPermissions);
   protected readonly notificationCount = inject(NotificationCount);
   readonly compact = input(false);
+  readonly redirectAfterLogout = input(true);
   protected readonly expanded = signal(false);
   protected readonly switching = signal(false);
   private readonly api = inject(ApiService);
@@ -58,7 +59,9 @@ export class MarketHeader {
 
   protected signOut() {
     this.auth.logout().subscribe({
-      next: () => void this.router.navigateByUrl('/'),
+      next: () => {
+        if (this.redirectAfterLogout()) void this.router.navigateByUrl('/');
+      },
       error: (error) => this.feedback.show(apiError(error), 'error'),
     });
   }

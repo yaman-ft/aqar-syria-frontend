@@ -38,6 +38,7 @@ export class MapCanvas {
   readonly viewport = output<Bounds>();
   readonly selected = output<number>();
   readonly grouped = output<number[]>();
+  readonly picked = output<{ latitude: number; longitude: number }>();
   readonly failed = output<void>();
   protected readonly locale = inject(Locale);
   protected readonly ready = signal(false);
@@ -166,6 +167,9 @@ export class MapCanvas {
         map.setView([latitude, longitude], 11);
       }
       this.map = map;
+      map.on('click', (event) =>
+        this.picked.emit({ latitude: event.latlng.lat, longitude: event.latlng.lng }),
+      );
       this.markers = leaflet.layerGroup().addTo(map);
       const provider = this.document.querySelector<HTMLMetaElement>(
         'meta[name="marketplace-tile-url"]',

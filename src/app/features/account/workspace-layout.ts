@@ -28,6 +28,42 @@ const links = [
   },
   { route: 'owner', label: 'ownerWorkspace', icon: 'pi-home', capability: 'owner_workspace' },
   {
+    route: 'owner/properties',
+    label: 'ownerProperties',
+    icon: 'pi-building',
+    capability: 'owner_workspace',
+  },
+  {
+    route: 'owner/listings',
+    label: 'ownerListings',
+    icon: 'pi-list',
+    capability: 'owner_workspace',
+  },
+  {
+    route: 'owner/properties/new',
+    label: 'ownerAddProperty',
+    icon: 'pi-plus',
+    capability: 'owner_workspace',
+  },
+  {
+    route: 'owner/verification',
+    label: 'ownerVerification',
+    icon: 'pi-shield',
+    capability: 'owner_workspace',
+  },
+  {
+    route: 'owner/renewals',
+    label: 'ownerRenewals',
+    icon: 'pi-list-check',
+    capability: 'owner_workspace',
+  },
+  {
+    route: 'owner/contact-requests',
+    label: 'ownerContacts',
+    icon: 'pi-envelope',
+    capability: 'owner_workspace',
+  },
+  {
     route: 'organization',
     label: 'organizationWorkspace',
     icon: 'pi-building',
@@ -59,7 +95,7 @@ const links = [
 @Component({
   imports: [MarketHeader, RouterOutlet, RouterLink, RouterLinkActive, LoadingIndicator],
   template: `
-    <app-market-header />
+    <app-market-header [redirectAfterLogout]="false" />
     <main id="main-content" tabindex="-1" class="market-container workspace">
       @if (auth.user(); as user) {
         <aside class="card sidebar">
@@ -84,7 +120,12 @@ const links = [
               <a
                 [routerLink]="['/account', link.route]"
                 routerLinkActive="current"
-                [routerLinkActiveOptions]="{ exact: link.route === 'seeker' }"
+                [routerLinkActiveOptions]="{
+                  exact:
+                    link.route === 'seeker' ||
+                    link.route === 'owner' ||
+                    link.route === 'owner/properties',
+                }"
                 ariaCurrentWhenActive="page"
               >
                 <i class="pi" [class]="link.icon" aria-hidden="true"></i>{{ locale.t(link.label) }}
@@ -111,7 +152,12 @@ const links = [
                 <a
                   [routerLink]="['/account', link.route]"
                   routerLinkActive="current"
-                  [routerLinkActiveOptions]="{ exact: link.route === 'seeker' }"
+                  [routerLinkActiveOptions]="{
+                    exact:
+                      link.route === 'seeker' ||
+                      link.route === 'owner' ||
+                      link.route === 'owner/properties',
+                  }"
                   ariaCurrentWhenActive="page"
                   (click)="drawer.close()"
                 >
@@ -179,12 +225,12 @@ export class WorkspaceLayout {
   constructor() {
     effect(() => {
       const state = this.auth.state().kind;
-      const path = {
-        guest: '/',
-        forbidden: '/forbidden',
-        unavailable: '/service-unavailable',
-      }[state as 'guest' | 'forbidden' | 'unavailable'];
-      if (path) void this.router.navigateByUrl(path, { replaceUrl: true });
+      if (state === 'guest') {
+        window.location.replace('/');
+      } else if (state === 'forbidden' || state === 'unavailable') {
+        const path = state === 'forbidden' ? '/forbidden' : '/service-unavailable';
+        void this.router.navigateByUrl(path, { replaceUrl: true });
+      }
     });
     effect(() => {
       this.router.lastSuccessfulNavigation();

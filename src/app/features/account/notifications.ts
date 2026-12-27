@@ -4,6 +4,7 @@ import { Component, computed, DestroyRef, inject, input, signal } from '@angular
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { finalize, of, switchMap } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
+import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { AuthService } from '../../core/auth/auth.service';
 import { Feedback } from '../../core/feedback/feedback.service';
 import { Locale } from '../../core/locale';
@@ -79,6 +80,11 @@ const transitions: ReadonlyMap<string, Message> = new Map([
                 @if (description(item.transition); as message) {
                   <p>{{ message }}</p>
                 }
+                @if (ownerDestination(item.type, item.transition); as destination) {
+                  <a class="text-link block" [routerLink]="destination.route">{{
+                    locale.t(destination.label)
+                  }}</a>
+                }
                 <time class="muted" [attr.datetime]="item.created_at">{{
                   item.created_at | date: 'mediumDate'
                 }}</time>
@@ -130,6 +136,7 @@ export class Notifications {
   protected readonly auth = inject(AuthService);
   protected readonly locale = inject(Locale);
   private readonly api = inject(AccountMarketApi);
+  private readonly permissions = inject(AuthPermissions);
   private readonly feedback = inject(Feedback);
   private readonly destroy = inject(DestroyRef);
   private readonly count = inject(NotificationCount);
@@ -147,6 +154,26 @@ export class Notifications {
       switchMap(({ user, page }) => (user ? readState(this.api.notifications(page)) : of(null))),
     ),
   );
+
+  protected ownerDestination(
+    type: string,
+    transition: string | null,
+  ): { route: string; label: Message } | null {
+    if (!this.permissions.has('owner_workspace')) return null;
+    switch (type) {
+      case 'listing':
+      case 'listing_reminder':
+        return { route: '/account/owner/listings', label: 'ownerListings' };
+      case 'listing_renewal':
+        return { route: '/account/owner/renewals', label: 'ownerRenewals' };
+      case 'contact':
+        return transition === 'created'
+          ? { route: '/account/owner/contact-requests', label: 'ownerContacts' }
+          : null;
+      default:
+        return null;
+    }
+  }
 
   protected label(type: string) {
     return this.locale.t(categories.get(type) ?? 'notifications');

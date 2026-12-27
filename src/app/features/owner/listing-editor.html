@@ -1,0 +1,90 @@
+<header class="owner-heading">
+  <h1>{{ id ? tr('تعديل الإعلان', 'Edit listing') : tr('إنشاء إعلان', 'Create listing') }}</h1>
+</header>
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (!loading() && (!id || editable())) {
+  <form class="card owner-form" [formGroup]="form" (ngSubmit)="save()">
+    @if (!id) {
+      <label
+        >{{ tr('العقار', 'Property') }}
+        <select formControlName="property_id" required>
+          <option value="">{{ tr('اختر عقاراً', 'Choose a property') }}</option>
+          @for (property of properties(); track property.id) {
+            <option [value]="property.id">{{ property.total_area }} m² · {{ property.id }}</option>
+          }
+        </select>
+      </label>
+      <div class="owner-actions">
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="page() === 1"
+          (click)="page.update((value) => value - 1)"
+        >
+          {{ tr('عقارات سابقة', 'Previous properties') }}
+        </button>
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="!next()"
+          (click)="page.update((value) => value + 1)"
+        >
+          {{ tr('عقارات تالية', 'Next properties') }}
+        </button>
+        <a class="text-link" routerLink="/account/owner/properties/new">{{
+          tr('إضافة عقار', 'Add property')
+        }}</a>
+      </div>
+    }
+    <label
+      >{{ tr('العنوان', 'Title') }}<input formControlName="title" maxlength="160" required
+    /></label>
+    <label
+      >{{ tr('الوصف', 'Description')
+      }}<textarea formControlName="description" maxlength="10000" required></textarea>
+    </label>
+    <div class="owner-grid">
+      <label
+        >{{ tr('الغرض', 'Purpose') }}
+        <select formControlName="purpose">
+          <option value="sale">{{ tr('بيع', 'Sale') }}</option>
+          <option value="rent">{{ tr('إيجار', 'Rent') }}</option>
+        </select>
+      </label>
+      <label
+        >{{ tr('السعر', 'Price')
+        }}<input formControlName="price" inputmode="decimal" dir="ltr" required
+      /></label>
+      <label
+        >{{ tr('العملة', 'Currency') }}
+        <select formControlName="currency_id" required>
+          <option [ngValue]="null">{{ tr('اختر العملة', 'Choose currency') }}</option>
+          @for (currency of currencies(); track currency.id) {
+            <option [ngValue]="currency.id">{{ currency.code }} · {{ name(currency) }}</option>
+          }
+        </select>
+      </label>
+      @if (form.controls.purpose.value === 'rent') {
+        <label
+          >{{ tr('مدة الإيجار', 'Rental period')
+          }}<input formControlName="rental_period" maxlength="50"
+        /></label>
+      }
+    </div>
+    <label
+      >{{ tr('علاقتك بالعقار', 'Relationship to property')
+      }}<input formControlName="advertiser_relationship" maxlength="100" required
+    /></label>
+    <label
+      ><span
+        ><input type="checkbox" formControlName="is_negotiable" />
+        {{ tr('قابل للتفاوض', 'Negotiable') }}</span
+      ></label
+    >
+    <div class="owner-actions">
+      <button type="submit" class="button" [disabled]="busy()">
+        {{ tr('حفظ المسودة', 'Save draft') }}
+      </button>
+    </div>
+  </form>
+}

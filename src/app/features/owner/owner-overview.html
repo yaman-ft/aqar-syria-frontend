@@ -1,0 +1,63 @@
+<header class="owner-heading">
+  <h1>
+    {{ tr('مرحباً', 'Welcome') }} <bdi>{{ auth.user()?.first_name }}</bdi>
+  </h1>
+  <div class="owner-actions">
+    <a class="button" routerLink="properties/new">{{ tr('إضافة عقار', 'Add property') }}</a>
+    <a class="button secondary" routerLink="listings/new">{{
+      tr('إنشاء إعلان', 'Create listing')
+    }}</a>
+  </div>
+</header>
+<app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (overview(); as data) {
+  <div class="owner-stack">
+    <div class="owner-grid">
+      @for (metric of metrics; track metric.key) {
+        <a class="card owner-card" [routerLink]="metric.route">
+          <strong class="owner-stat">{{ data[metric.key] }}</strong>
+          <span>{{ tr(metric.ar, metric.en) }}</span>
+        </a>
+      }
+    </div>
+    <section class="card owner-card">
+      <h2>{{ tr('توزيع حالات الإعلانات المسجّلة', 'Listings by recorded status') }}</h2>
+      <div class="owner-grid">
+        @for (state of states; track state) {
+          @if (data.status_distribution[state]; as total) {
+            <div class="owner-card">
+              <label [attr.for]="'listing-status-' + state"
+                >{{ label(state, locale.current()) }} · {{ total }}</label
+              >
+              <meter
+                [id]="'listing-status-' + state"
+                [value]="total"
+                [max]="maxCount(data)"
+              ></meter>
+            </div>
+          }
+        }
+      </div>
+    </section>
+    <div class="owner-grid">
+      @for (group of groups; track group.key) {
+        <section class="card owner-card">
+          <h2>{{ tr(group.ar, group.en) }}</h2>
+          @for (listing of data[group.key]; track listing.id) {
+            <div class="owner-actions">
+              <a class="text-link" [routerLink]="['listings', listing.id]" dir="auto">{{
+                listing.title
+              }}</a>
+              <span class="owner-badge">{{ label(status(listing), locale.current()) }}</span>
+              <time>{{
+                listing.updated_at | date: 'mediumDate' : undefined : locale.current()
+              }}</time>
+            </div>
+          } @empty {
+            <p class="muted">{{ tr('لا توجد إعلانات', 'No listings') }}</p>
+          }
+        </section>
+      }
+    </div>
+  </div>
+}
