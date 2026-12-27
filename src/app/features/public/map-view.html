@@ -81,7 +81,18 @@
                 [attr.aria-pressed]="selection() === marker.id"
                 (click)="select(marker.id)"
               >
-                <i class="pi pi-map-marker" aria-hidden="true"></i>
+                @if (markerThumbnail(marker); as thumbnail) {
+                  <img
+                    class="marker-thumbnail"
+                    [src]="thumbnail"
+                    alt=""
+                    width="58"
+                    height="44"
+                    loading="lazy"
+                  />
+                } @else {
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                }
                 <span
                   ><strong
                     ><bdi>{{ markerPrice(marker) }}</bdi></strong

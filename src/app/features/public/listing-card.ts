@@ -22,6 +22,7 @@ export class ListingCard {
   protected readonly locale = inject(Locale);
   readonly listing = input.required<PublicListing>();
   readonly favoriteAction = input(true);
+  readonly matchScore = input<number | null>(null);
   readonly types = input<readonly CatalogEntry[]>([]);
   readonly locations = input<readonly Location[]>([]);
   readonly currencies = input<readonly Currency[]>([]);

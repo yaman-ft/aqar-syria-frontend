@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { of, switchMap } from 'rxjs';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { AuthService } from '../../core/auth/auth.service';
@@ -8,23 +9,75 @@ import { Locale } from '../../core/locale';
 import { LoadingIndicator } from '../../shared/loading-indicator';
 import { RequestFeedback } from '../../shared/request-feedback';
 import { readState } from '../public/read-state';
+import { safeId } from '../public/search-state';
+import { slugPattern } from '../public/market.models';
 import { AccountMarketApi } from './account-market-api';
 
 @Component({
-  imports: [DatePipe, LoadingIndicator, RequestFeedback],
+  imports: [DatePipe, LoadingIndicator, RequestFeedback, RouterLink],
   template: `
     <h1 class="text-3xl mb-5">{{ locale.t('contactRequests') }}</h1>
-    @if (permissions.has('contact_requests')) {
+    @if (permissions.has('contact_requests') && rawId) {
+      @let result = detail();
+      <a class="text-link block mb-4" [routerLink]="historyLink()">{{
+        locale.t('contactRequests')
+      }}</a>
+      @if (id === null) {
+        <app-request-feedback message="resourceMissing" />
+      } @else if (result?.kind === 'ready') {
+        <article class="card grid gap-2">
+          @if (result.value.listing; as listing) {
+            @if (slugPattern.test(listing.slug)) {
+              <a class="text-link" [routerLink]="['/listings', listing.slug]"
+                ><bdi>{{ listing.title }}</bdi></a
+              >
+            }
+          } @else {
+            <p class="muted">{{ locale.t('resourceMissing') }}</p>
+          }
+          <p class="font-bold">{{ locale.t(statuses[result.value.status]) }}</p>
+          <time class="muted" [attr.datetime]="result.value.created_at">{{
+            result.value.created_at | date: 'mediumDate'
+          }}</time>
+          <p>{{ locale.t(result.value.contact_method) }}</p>
+          <p class="wrap-anywhere whitespace-pre-wrap" dir="auto">{{ result.value.message }}</p>
+          @if (result.value.status_changes?.length) {
+            <ul class="mt-2">
+              @for (change of result.value.status_changes; track $index) {
+                <li>
+                  {{ locale.t(statuses[change.to_status]) }} ·
+                  <time [attr.datetime]="change.created_at">{{
+                    change.created_at | date: 'mediumDate'
+                  }}</time>
+                </li>
+              }
+            </ul>
+          }
+        </article>
+      } @else if (result?.kind === 'error') {
+        <app-request-feedback [message]="result.error" [canRetry]="true" (retry)="reload()" />
+      } @else {
+        <app-loading-indicator />
+      }
+    } @else if (permissions.has('contact_requests')) {
       @let result = state();
       @if (result?.kind === 'ready') {
         <ul class="grid gap-3">
           @for (item of result.value.data; track item.id) {
             <li class="card">
+              @if (item.listing; as listing) {
+                <p class="font-bold">
+                  <bdi>{{ listing.title }}</bdi>
+                </p>
+              }
               <p class="font-bold">{{ locale.t(statuses[item.status]) }}</p>
               <time class="muted" [attr.datetime]="item.created_at">{{
                 item.created_at | date: 'mediumDate'
               }}</time>
               <p class="mt-2 wrap-anywhere whitespace-pre-wrap" dir="auto">{{ item.message }}</p>
+              <a class="text-link" [routerLink]="[historyLink(), item.id]">{{
+                locale.t('details')
+              }}</a>
             </li>
           } @empty {
             <li class="card">{{ locale.t('noContactRequests') }}</li>
@@ -63,6 +116,14 @@ export class SentContacts {
   protected readonly locale = inject(Locale);
   private readonly auth = inject(AuthService);
   private readonly api = inject(AccountMarketApi);
+  protected readonly rawId = inject(ActivatedRoute).snapshot.paramMap.get('id');
+  protected readonly id = this.rawId && safeId(this.rawId) ? Number(this.rawId) : null;
+  protected readonly slugPattern = slugPattern;
+  protected readonly historyLink = computed(() =>
+    this.permissions.has('seeker_workspace')
+      ? '/account/seeker/contact-requests'
+      : '/account/contact-requests',
+  );
   protected readonly page = signal(1);
   private readonly version = signal(0);
   protected readonly statuses = {
@@ -77,7 +138,16 @@ export class SentContacts {
   }));
   protected readonly state = toSignal(
     toObservable(this.query).pipe(
-      switchMap(({ user, page }) => (user ? readState(this.api.sentContacts(page)) : of(null))),
+      switchMap(({ user, page }) =>
+        user && !this.rawId ? readState(this.api.sentContacts(page)) : of(null),
+      ),
+    ),
+  );
+  protected readonly detail = toSignal(
+    toObservable(this.query).pipe(
+      switchMap(({ user }) =>
+        user && this.id ? readState(this.api.sentContact(this.id)) : of(null),
+      ),
     ),
   );
 

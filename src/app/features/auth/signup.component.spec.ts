@@ -57,11 +57,11 @@ describe('Marketplace signup', () => {
     submit();
     await fixture.whenStable();
     expect(host.textContent).toContain('يرجى اختيار نوع الحساب');
-    TestBed.inject(Locale).toggle();
+    TestBed.inject(Locale).setLanguage('en');
     await fixture.whenStable();
     expect(host.textContent).toContain('I own a property');
     expect(host.textContent).toContain('Choose an account type');
-    TestBed.inject(Locale).toggle();
+    TestBed.inject(Locale).setLanguage('ar');
     http.expectNone(csrf);
   });
 

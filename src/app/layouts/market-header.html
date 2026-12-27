@@ -1,7 +1,12 @@
 <a class="skip" href="#main-content">{{ locale.t('skip') }}</a>
 <header [class.menu-open]="expanded()">
   <div class="market-container header-row">
-    <a class="brand" routerLink="/" (click)="expanded.set(false)"><app-brand-logo /></a>
+    <a
+      class="brand"
+      [routerLink]="auth.marketplaceEligible() ? '/home' : '/'"
+      (click)="expanded.set(false)"
+      ><app-brand-logo
+    /></a>
     @if (!compact()) {
       <button
         #menuButton
@@ -24,7 +29,7 @@
         (keydown.escape)="expanded.set(false); menuButton.focus()"
       >
         <a
-          routerLink="/"
+          [routerLink]="auth.marketplaceEligible() ? '/home' : '/'"
           routerLinkActive="current"
           [routerLinkActiveOptions]="{ exact: true }"
           (click)="expanded.set(false)"
@@ -63,10 +68,14 @@
         type="button"
         class="language"
         [attr.aria-label]="locale.t('language')"
-        (click)="locale.toggle()"
+        (click)="changeLanguage()"
+        [disabled]="switching()"
+        [attr.aria-busy]="switching()"
       >
         <span class="pi pi-globe" aria-hidden="true"></span>
-        @if (locale.current() === 'ar') {
+        @if (switching()) {
+          <span role="status">{{ locale.t('loading') }}</span>
+        } @else if (locale.current() === 'ar') {
           <span lang="en">EN</span>
         } @else {
           <span lang="ar">عربي</span>
@@ -84,14 +93,34 @@
           </a>
         }
         @if (auth.marketplaceEligible()) {
+          @let unread = notificationCount.unread();
           <a
             class="header-icon"
             routerLink="/account/notifications"
-            [attr.aria-label]="locale.t('notifications')"
+            [attr.aria-label]="
+              unread ? locale.t('unreadNotifications') + ' ' + unread : locale.t('notifications')
+            "
             (click)="expanded.set(false)"
           >
             <i class="pi pi-bell" aria-hidden="true"></i>
+            @if (unread) {
+              <span class="notification-badge" aria-hidden="true">{{
+                unread > 99 ? '99+' : unread
+              }}</span>
+            }
           </a>
+        }
+        @if (!compact()) {
+          <button
+            type="button"
+            class="button secondary header-logout"
+            [disabled]="!!auth.pending()"
+            [attr.aria-label]="locale.t('logout')"
+            (click)="signOut()"
+          >
+            <i class="pi pi-sign-out" aria-hidden="true"></i>
+            <span>{{ locale.t('logout') }}</span>
+          </button>
         }
         <a class="account" [routerLink]="permissions.landing()" (click)="expanded.set(false)">{{
           locale.t(auth.state().kind === 'unverified' ? 'verificationPending' : 'dashboard')

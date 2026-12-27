@@ -62,7 +62,7 @@ const photos: Readonly<Record<string, string>> = {
       }
       <ul class="strip" #strip>
         @if (state.kind === 'ready') {
-          @for (item of $any(state.value); track item.id) {
+          @for (item of state.value; track item.id) {
             <li>
               <a routerLink="/listings" [queryParams]="query(item.id)">
                 @if (photos[item.code]; as photo) {
@@ -88,11 +88,12 @@ const photos: Readonly<Record<string, string>> = {
           >
         </li>
       </ul>
-      <!-- <a class="muted text-sm text-link" href="/licenses/governorate-photographs.md">
+      <a class="muted text-sm text-link" href="/licenses/governorate-photographs.md">
         {{ locale.current() === 'ar' ? 'مصادر الصور' : 'Photo credits' }}
-      </a> -->
+      </a>
     </section>
   `,
+  styles: ':host-context([dir=rtl]) .controls i { transform: scaleX(-1); }',
   styleUrl: './governorate-carousel.css',
 })
 export class GovernorateCarouselComponent {

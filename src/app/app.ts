@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterOutlet } from '@angular/router';
 import { filter, fromEvent, startWith, switchMap } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
+import { Locale } from './core/locale';
 import { ToastViewport } from './shared/toast-viewport';
 
 @Component({
@@ -15,6 +16,7 @@ export class App {
   protected readonly navigation = inject(Router).currentNavigation;
 
   constructor() {
+    inject(Locale);
     const window = inject(DOCUMENT).defaultView;
     const auth = inject(AuthService);
     const destroy = inject(DestroyRef);

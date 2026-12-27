@@ -34,7 +34,8 @@
           <p class="muted">{{ locale.t('negotiable') }}</p>
         }
         <div class="flex flex-wrap gap-2 mt-4">
-          <app-contact-action [listingId]="item.id" />
+          <app-contact-action [listingId]="item.id" [title]="item.title" />
+          <app-report-action [listingId]="item.id" />
           <app-favorite-action [listingId]="item.id" [title]="item.title" />
         </div>
       </aside>

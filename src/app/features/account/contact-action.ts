@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
@@ -15,12 +15,14 @@ import { AccountMarketApi } from './account-market-api';
   imports: [ReactiveFormsModule, RouterLink],
   template: `
     @if (permissions.has('contact_requests')) {
-      <button type="button" class="button" (click)="dialog.showModal()">
+      <button type="button" class="button" (click)="open(dialog)">
         {{ locale.t('contact') }}
       </button>
       <dialog #dialog class="card contact-dialog" aria-labelledby="contact-title">
         <form class="grid gap-3" [formGroup]="form" (ngSubmit)="send(dialog)">
           <h2 id="contact-title">{{ locale.t('contact') }}</h2>
+          <p class="font-bold" dir="auto">{{ title() }}</p>
+          <p class="muted">{{ locale.t('email') }}</p>
           <label class="field"
             >{{ locale.t('contactMessage')
             }}<textarea
@@ -30,13 +32,29 @@ import { AccountMarketApi } from './account-market-api';
               rows="4"
               required
             ></textarea>
+            @if (form.controls.message.touched && form.controls.message.invalid) {
+              <span role="alert" class="text-[var(--danger)]">{{ locale.t('invalid') }}</span>
+            }
           </label>
           <label class="flex items-start gap-2"
             ><input type="checkbox" formControlName="share" />{{ locale.t('contactShare') }}</label
           >
+          @if (message(); as issue) {
+            <p role="alert" class="text-[var(--danger)]">{{ locale.t(issue) }}</p>
+          }
+          @if (checkHistory()) {
+            <p>{{ locale.t('contactRecovery') }}</p>
+            <a class="text-link" routerLink="/account/contact-requests" (click)="dialog.close()">{{
+              locale.t('contactRequests')
+            }}</a>
+          }
           <div class="flex flex-wrap gap-2">
-            <button type="submit" class="button" [disabled]="pending() || form.invalid">
-              {{ locale.t('contact') }}
+            <button
+              type="submit"
+              class="button"
+              [disabled]="pending() || form.invalid || checkHistory()"
+            >
+              {{ locale.t(pending() ? 'loading' : 'contact') }}
             </button>
             <button type="button" class="button secondary" (click)="dialog.close()">
               {{ locale.t('close') }}
@@ -45,7 +63,12 @@ import { AccountMarketApi } from './account-market-api';
         </form>
       </dialog>
     } @else if (auth.state().kind === 'guest') {
-      <a routerLink="/auth/login" class="button secondary">{{ locale.t('login') }}</a>
+      <a
+        routerLink="/auth/login"
+        [queryParams]="{ returnUrl: router.url }"
+        class="button secondary"
+        >{{ locale.t('login') }}</a
+      >
     }
   `,
   styles: `
@@ -60,26 +83,42 @@ import { AccountMarketApi } from './account-market-api';
 })
 export class ContactAction {
   readonly listingId = input.required<number>();
+  readonly title = input.required<string>();
   protected readonly permissions = inject(AuthPermissions);
   protected readonly auth = inject(AuthService);
   protected readonly locale = inject(Locale);
+  protected readonly router = inject(Router);
   private readonly api = inject(AccountMarketApi);
   private readonly feedback = inject(Feedback);
   private readonly destroy = inject(DestroyRef);
   protected readonly pending = signal(false);
+  protected readonly message = signal<Parameters<Locale['t']>[0] | null>(null);
+  protected readonly checkHistory = signal(false);
   protected readonly form = inject(NonNullableFormBuilder).group({
     message: ['', [Validators.required, Validators.minLength(5), Validators.maxLength(1000)]],
     share: [false, Validators.requiredTrue],
   });
 
+  protected open(dialog: HTMLDialogElement) {
+    dialog.showModal();
+  }
+
   protected send(dialog: HTMLDialogElement) {
-    if (this.pending() || !this.permissions.has('contact_requests') || this.form.invalid) return;
+    if (
+      this.pending() ||
+      this.checkHistory() ||
+      !this.permissions.has('contact_requests') ||
+      this.form.invalid
+    )
+      return;
     const message = this.form.controls.message.value.trim();
     if (message.length < 5) {
       this.feedback.show('invalid', 'error');
       return;
     }
     this.pending.set(true);
+    this.message.set(null);
+    const account = this.auth.user()?.id;
     this.api
       .contact(this.listingId(), message)
       .pipe(
@@ -88,11 +127,23 @@ export class ContactAction {
       )
       .subscribe({
         next: () => {
+          if (account !== this.auth.user()?.id) return;
           dialog.close();
           this.form.reset();
           this.feedback.show('contactSent', 'success');
         },
-        error: (error) => this.feedback.show(apiError(error), 'error'),
+        error: (error) => {
+          if (account !== this.auth.user()?.id) return;
+          const issue = apiError(error);
+          this.message.set(issue === 'conflict' ? 'contactDuplicate' : issue);
+          if (
+            issue === 'network' ||
+            issue === 'serverError' ||
+            issue === 'unavailable' ||
+            issue === 'conflict'
+          )
+            this.checkHistory.set(true);
+        },
       });
   }
 }

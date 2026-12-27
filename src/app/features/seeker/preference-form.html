@@ -1,0 +1,355 @@
+<header class="section-heading mb-5">
+  <h1 class="text-3xl">{{ locale.t(id ? 'preferenceEdit' : 'preferenceCreate') }}</h1>
+  <a class="text-link" routerLink="/account/seeker/preferences">{{
+    locale.t('propertyPreferences')
+  }}</a>
+</header>
+@let source = original();
+@if (invalidId) {
+  <app-request-feedback message="resourceMissing" />
+} @else if (source?.kind === 'error') {
+  <app-request-feedback [message]="source.error" [canRetry]="true" (retry)="retry()" />
+} @else if (id && source?.kind !== 'ready') {
+  <app-loading-indicator />
+} @else {
+  <section class="card">
+    <ol class="wizard-progress" [attr.aria-label]="locale.t('preferenceRequirements')">
+      @for (label of steps; track label; let index = $index) {
+        <li [attr.aria-current]="step() === index + 1 ? 'step' : null">
+          <span aria-hidden="true">{{ index + 1 }}.</span> {{ locale.t(label) }}
+        </li>
+      }
+    </ol>
+    <form [formGroup]="form" (ngSubmit)="step() === 4 ? save() : next()" novalidate>
+      <h2 class="text-xl my-4">{{ locale.t(steps[step() - 1]) }}</h2>
+      <fieldset [disabled]="pending()" class="wizard-fields">
+        @switch (step()) {
+          @case (1) {
+            <label class="field"
+              >{{ locale.t('preferenceName') }}
+              <input formControlName="name" maxlength="150" />
+            </label>
+            <label class="field"
+              >{{ locale.t('purpose') }}
+              <select formControlName="purpose">
+                <option value="sale">{{ locale.t('sale') }}</option>
+                <option value="rent">{{ locale.t('rent') }}</option>
+              </select>
+            </label>
+            <label class="field"
+              >{{ locale.t('type') }}
+              <select #type formControlName="type" (change)="changeType(type.value)">
+                <option value="">{{ locale.t('type') }}</option>
+                @let catalog = types();
+                @if (catalog.kind === 'ready') {
+                  @for (entry of catalog.value; track entry.id) {
+                    <option [value]="entry.id">{{ name(entry, locale.current()) }}</option>
+                  }
+                }
+              </select>
+            </label>
+            @if (types().kind === 'error') {
+              <p role="status">{{ locale.t('unavailable') }}</p>
+            }
+            <label class="flex items-center gap-2"
+              ><input type="checkbox" formControlName="is_active" />{{
+                locale.t('preferenceActive')
+              }}</label
+            >
+          }
+          @case (2) {
+            <section class="full">
+              <h3 class="font-bold">{{ locale.t('preferenceLocations') }}</h3>
+              <p class="muted text-sm">{{ locale.t('confirmedLocationsOnly') }}</p>
+              @if (locationError()) {
+                <p role="status">{{ locale.t('unavailable') }}</p>
+              }
+              @if (trail().length) {
+                <button type="button" class="button secondary my-2" (click)="browse()">
+                  {{ locale.t('broaderLocation') }}
+                </button>
+                @for (place of trail(); track place.id) {
+                  <bdi class="ms-2">{{ name(place, locale.current()) }}</bdi>
+                }
+              }
+              @if (children()?.kind === 'loading') {
+                <app-loading-indicator />
+              }
+              <ul class="location-picker">
+                @for (place of locationOptions(); track place.id) {
+                  <li>
+                    <label class="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        [checked]="selection().includes(place.id)"
+                        [disabled]="place.requires_client_confirmation !== false"
+                        (change)="toggleLocation(place)"
+                      />
+                      {{ name(place, locale.current()) }}
+                    </label>
+                    @if (place.location_type !== 'district') {
+                      <button
+                        type="button"
+                        class="text-link min-h-11"
+                        [attr.aria-label]="
+                          locale.t('browseInside') + ' ' + name(place, locale.current())
+                        "
+                        (click)="browse(place)"
+                      >
+                        {{ locale.t('browseInside') }}
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+              @let result = children();
+              @if (
+                trail().length &&
+                result?.kind === 'ready' &&
+                (locationPage() > 1 || result.value.links.next)
+              ) {
+                <div class="flex gap-2 my-2">
+                  <button
+                    type="button"
+                    class="button secondary"
+                    [disabled]="locationPage() === 1"
+                    (click)="locationPage.set(locationPage() - 1)"
+                  >
+                    {{ locale.t('prev') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="button secondary"
+                    [disabled]="!result.value.links.next || locationPage() >= 10000"
+                    (click)="locationPage.set(locationPage() + 1)"
+                  >
+                    {{ locale.t('next') }}
+                  </button>
+                </div>
+              }
+              <div class="flex flex-wrap gap-2 my-2">
+                @for (id of selection(); track id) {
+                  <button
+                    type="button"
+                    class="button secondary"
+                    [attr.aria-label]="locale.t('remove') + ' ' + locationName(id)"
+                    (click)="removeLocation(id)"
+                  >
+                    {{ locationName(id) }} ×
+                  </button>
+                }
+              </div>
+            </section>
+            <label class="field"
+              >{{ locale.t('currency') }}
+              <select formControlName="currency">
+                <option value="">{{ locale.t('any') }}</option>
+                @let catalog = currencies();
+                @if (catalog.kind === 'ready') {
+                  @for (entry of catalog.value; track entry.id) {
+                    <option [value]="entry.id">
+                      {{ entry.code }} · {{ name(entry, locale.current()) }}
+                    </option>
+                  }
+                }
+              </select>
+            </label>
+            @for (key of numericFields; track key) {
+              <label class="field"
+                >{{ locale.t(numericLabels[key]) }}
+                <input [formControlName]="key" inputmode="decimal" maxlength="15" />
+              </label>
+            }
+          }
+          @case (3) {
+            <p class="muted full">{{ locale.t('importanceHelp') }}</p>
+            @if (catalogPending()) {
+              <app-loading-indicator />
+            } @else if (definitions()?.state?.kind === 'error' || features().kind === 'error') {
+              <p role="status">{{ locale.t('unavailable') }}</p>
+            }
+            @let amenitiesCatalog = features();
+            @if (
+              stale() ||
+              (amenitiesCatalog.kind === 'ready' && hasUnavailableAmenities(amenitiesCatalog.value))
+            ) {
+              <div class="full">
+                <p role="status">{{ locale.t('matchEditStale') }}</p>
+                <button type="button" class="text-link min-h-11" (click)="clearUnavailable()">
+                  {{ locale.t('remove') }}
+                </button>
+              </div>
+            }
+            @for (row of rows(); track row.definition.id) {
+              @let attribute = row.definition;
+              @let controls = row.form.controls;
+              <details class="criterion card">
+                <summary>
+                  {{ name(attribute, locale.current()) }}
+                  @if (attribute.unit) {
+                    ({{ attribute.unit }})
+                  }
+                  @if (controls.value.value || controls.optionIds.value.length) {
+                    <span class="muted text-sm">{{
+                      locale.t(importanceLabels[controls.importance.value])
+                    }}</span>
+                  }
+                </summary>
+                <div class="criterion-fields">
+                  <label class="field"
+                    >{{ locale.t('comparison') }}
+                    <select [formControl]="controls.operator">
+                      @for (operator of operatorsFor(attribute.data_type); track operator) {
+                        <option [value]="operator">{{ locale.t(operatorLabels[operator]) }}</option>
+                      }
+                    </select>
+                  </label>
+                  @if (controls.operator.value === 'in') {
+                    <label class="field"
+                      >{{ locale.t('value') }}
+                      <select multiple size="4" [formControl]="controls.optionIds">
+                        @for (option of attribute.options; track option.id) {
+                          <option [value]="option.id">{{ name(option, locale.current()) }}</option>
+                        }
+                      </select>
+                    </label>
+                  } @else if (
+                    attribute.data_type === 'boolean' || attribute.data_type === 'single_select'
+                  ) {
+                    <label class="field"
+                      >{{ locale.t('value') }}
+                      <select [formControl]="controls.value">
+                        <option value="">{{ locale.t('chooseCriterion') }}</option>
+                        @if (attribute.data_type === 'boolean') {
+                          <option value="true">{{ locale.t('selectYes') }}</option>
+                          <option value="false">{{ locale.t('selectNo') }}</option>
+                        } @else {
+                          @for (option of attribute.options; track option.id) {
+                            <option [value]="option.id">
+                              {{ name(option, locale.current()) }}
+                            </option>
+                          }
+                        }
+                      </select>
+                    </label>
+                  } @else {
+                    <label class="field"
+                      >{{ locale.t(controls.operator.value === 'between' ? 'minValue' : 'value') }}
+                      <input
+                        [type]="attribute.data_type === 'date' ? 'date' : 'text'"
+                        [inputMode]="
+                          attribute.data_type === 'integer'
+                            ? 'numeric'
+                            : attribute.data_type === 'decimal'
+                              ? 'decimal'
+                              : 'text'
+                        "
+                        [formControl]="controls.value"
+                        maxlength="4000"
+                      />
+                    </label>
+                    @if (controls.operator.value === 'between') {
+                      <label class="field"
+                        >{{ locale.t('maxValue') }}
+                        <input
+                          [type]="attribute.data_type === 'date' ? 'date' : 'text'"
+                          inputmode="decimal"
+                          [formControl]="controls.upper"
+                          maxlength="20"
+                        />
+                      </label>
+                    }
+                  }
+                  <label class="field"
+                    >{{ locale.t('importance') }}
+                    <select [formControl]="controls.importance">
+                      @for (level of importanceValues; track level) {
+                        <option [value]="level">{{ locale.t(importanceLabels[level]) }}</option>
+                      }
+                    </select>
+                  </label>
+                </div>
+              </details>
+            }
+            @if (amenitiesCatalog.kind === 'ready') {
+              <h3 class="font-bold full">{{ locale.t('amenities') }}</h3>
+              @for (entry of amenitiesCatalog.value; track entry.id) {
+                <label class="field"
+                  >{{ name(entry, locale.current()) }}
+                  <select
+                    #amenity
+                    [value]="amenities()[entry.id] ?? ''"
+                    (change)="setAmenity(entry.id, amenity.value)"
+                  >
+                    <option value="">{{ locale.t('chooseCriterion') }}</option>
+                    @for (level of importanceValues; track level) {
+                      <option [value]="level">{{ locale.t(importanceLabels[level]) }}</option>
+                    }
+                  </select>
+                </label>
+              }
+            }
+          }
+          @case (4) {
+            @if (preview(); as summary) {
+              <div class="full grid gap-3">
+                @if (summary.name) {
+                  <p class="font-bold">
+                    <bdi>{{ summary.name }}</bdi>
+                  </p>
+                }
+                <app-preference-summary
+                  [preference]="summary"
+                  [selectedLocations]="knownLocations()"
+                />
+                <ul>
+                  @for (criterion of summary.attributes; track criterion.attribute_id) {
+                    <li>
+                      {{ attributeName(criterion.attribute_id) }} ·
+                      {{ locale.t(operatorLabels[criterion.operator]) }}
+                      <bdi>{{ criterionValue(criterion) }}</bdi> ·
+                      {{ locale.t(importanceLabels[criterion.importance]) }}
+                    </li>
+                  }
+                  @for (amenity of summary.amenities; track amenity.amenity_id) {
+                    <li>
+                      {{ amenityName(amenity.amenity_id) }} ·
+                      {{ locale.t(importanceLabels[amenity.importance]) }}
+                    </li>
+                  }
+                </ul>
+              </div>
+            }
+          }
+        }
+      </fieldset>
+      @if (error(); as message) {
+        <p class="form-error" role="alert">{{ locale.t(message) }}</p>
+        @for (issue of issues(); track issue.key) {
+          <p class="form-error">
+            <bdi>{{ issue.label }}</bdi> · {{ issue.message }}
+          </p>
+        }
+      }
+      <div class="flex flex-wrap gap-2 mt-5">
+        @if (step() > 1) {
+          <button
+            type="button"
+            class="button secondary"
+            [disabled]="pending()"
+            (click)="step.set(step() - 1)"
+          >
+            {{ locale.t('prev') }}
+          </button>
+        }
+        <button
+          type="submit"
+          class="button"
+          [disabled]="pending() || (step() === 3 && catalogPending())"
+        >
+          {{ locale.t(pending() ? 'loading' : step() === 4 ? 'saveChanges' : 'next') }}
+        </button>
+      </div>
+    </form>
+  </section>
+}

@@ -24,6 +24,13 @@
       }
     </div>
     <div class="listing-text">
+      @if (matchScore() !== null) {
+        <p
+          class="w-fit rounded-md bg-[var(--light-teal)] px-2 py-1 text-sm font-bold text-[var(--primary-hover)]"
+        >
+          {{ locale.t('matchScoreLabel') }} <bdi>{{ matchScore() }}%</bdi>
+        </p>
+      }
       <h3 dir="auto">{{ listing().title }}</h3>
       @if (locationName(); as location) {
         <p class="muted text-sm">

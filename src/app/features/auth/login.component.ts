@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthService } from '../../core/auth/auth.service';
@@ -9,6 +9,7 @@ import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { Locale } from '../../core/locale';
 import { Feedback } from '../../core/feedback/feedback.service';
 import { BrandLogo } from '../../shared/brand-logo';
+import { authorizedReturn } from '../../core/auth/return-url';
 
 @Component({
   imports: [ReactiveFormsModule, RouterLink, BrandLogo],
@@ -20,6 +21,7 @@ export class LoginComponent {
   private readonly auth = inject(AuthService);
   private readonly permissions = inject(AuthPermissions);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroy = inject(DestroyRef);
   protected readonly form = new FormGroup({
     email: new FormControl('', {
@@ -51,7 +53,15 @@ export class LoginComponent {
         next: (user) => {
           if (user) {
             this.feedback.show('signedIn', 'success');
-            void this.router.navigateByUrl(this.permissions.landing());
+            const destination = this.auth.marketplaceEligible()
+              ? authorizedReturn(this.route.snapshot.queryParamMap.get('returnUrl'), (capability) =>
+                  this.permissions.has(capability),
+                )
+              : null;
+            void this.router.navigateByUrl(
+              destination ??
+                (this.auth.marketplaceEligible() ? '/home' : this.permissions.landing()),
+            );
           } else {
             const kind = this.auth.state().kind;
             if (kind === 'unavailable' || kind === 'forbidden') {

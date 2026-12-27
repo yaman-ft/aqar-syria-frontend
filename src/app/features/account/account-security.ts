@@ -6,8 +6,10 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Locale } from '../../core/locale';
 import { VerificationPanel } from '../dashboard/verification-panel';
 
+import { IdentityReview } from './identity-review';
+
 @Component({
-  imports: [RouterLink, VerificationPanel],
+  imports: [RouterLink, VerificationPanel, IdentityReview],
   template: `
     <h1 class="mb-5 text-3xl">{{ locale.t('security') }}</h1>
     @if (auth.user(); as user) {
@@ -16,6 +18,7 @@ import { VerificationPanel } from '../dashboard/verification-panel';
           <bdi>{{ user.email }}</bdi>
         </p>
         <app-verification-panel (check)="check()" />
+        <app-identity-review />
         <a routerLink="/auth/forgot-password" class="text-link">{{ locale.t('forgotPassword') }}</a>
       </div>
     }

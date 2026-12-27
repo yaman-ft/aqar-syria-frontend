@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { finalize, of, switchMap } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
@@ -10,15 +11,50 @@ import { LoadingIndicator } from '../../shared/loading-indicator';
 import { RequestFeedback } from '../../shared/request-feedback';
 import { readState } from '../public/read-state';
 import { AccountMarketApi } from './account-market-api';
+import { NotificationCount } from './notification-count';
+
+type Message = Parameters<Locale['t']>[0];
+const categories: ReadonlyMap<string, Message> = new Map([
+  ['contact', 'notificationContact'],
+  ['verification', 'notificationVerification'],
+  ['report', 'notificationReport'],
+  ['listing', 'notificationListing'],
+  ['listing_renewal', 'notificationRenewal'],
+  ['listing_reminder', 'notificationReminder'],
+  ['organization_application', 'notificationOrganization'],
+]);
+const transitions: ReadonlyMap<string, Message> = new Map([
+  ['created', 'notificationCreated'],
+  ['contacted', 'contactStatusContacted'],
+  ['closed', 'contactStatusClosed'],
+  ['approved', 'notificationApproved'],
+  ['rejected', 'notificationRejected'],
+  ['suspended', 'notificationSuspended'],
+  ['expired', 'notificationExpired'],
+  ['verified', 'notificationVerified'],
+  ['revoked', 'notificationRevoked'],
+  ['resolved', 'notificationResolved'],
+  ['dismissed', 'notificationDismissed'],
+  ['early', 'notificationEarly'],
+  ['late', 'notificationLate'],
+]);
 
 @Component({
-  imports: [DatePipe, LoadingIndicator, RequestFeedback],
+  selector: 'app-account-notifications',
+  imports: [DatePipe, LoadingIndicator, RequestFeedback, RouterLink],
   template: `
-    <h1 class="text-3xl mb-5">{{ locale.t('notifications') }}</h1>
+    @if (compact()) {
+      <div class="flex flex-wrap justify-between gap-2 mb-3">
+        <h2 class="text-xl">{{ locale.t('notifications') }}</h2>
+        <a class="text-link" routerLink="/account/notifications">{{ locale.t('viewAll') }}</a>
+      </div>
+    } @else {
+      <h1 class="text-3xl mb-5">{{ locale.t('notifications') }}</h1>
+    }
     @let result = state();
     @if (auth.marketplaceEligible()) {
       @if (result?.kind === 'ready') {
-        @if (result.value.data.length) {
+        @if (!compact() && result.value.data.length) {
           <button
             type="button"
             class="button secondary mb-3"
@@ -29,7 +65,10 @@ import { AccountMarketApi } from './account-market-api';
           </button>
         }
         <ul class="grid gap-2">
-          @for (item of result.value.data; track item.id) {
+          @for (
+            item of compact() ? result.value.data.slice(0, 3) : result.value.data;
+            track item.id
+          ) {
             <li class="card flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p>
@@ -37,11 +76,14 @@ import { AccountMarketApi } from './account-market-api';
                     ><bdi>{{ label(item.type) }}</bdi></strong
                   >
                 </p>
+                @if (description(item.transition); as message) {
+                  <p>{{ message }}</p>
+                }
                 <time class="muted" [attr.datetime]="item.created_at">{{
                   item.created_at | date: 'mediumDate'
                 }}</time>
               </div>
-              @if (!item.read_at) {
+              @if (!compact() && !item.read_at) {
                 <button
                   type="button"
                   class="button secondary"
@@ -56,7 +98,7 @@ import { AccountMarketApi } from './account-market-api';
             <li class="card">{{ locale.t('noNotifications') }}</li>
           }
         </ul>
-        @if (page() > 1 || result.value.next_page_url) {
+        @if (!compact() && (page() > 1 || result.value.next_page_url)) {
           <div class="mt-4 flex gap-2">
             <button
               type="button"
@@ -90,6 +132,8 @@ export class Notifications {
   private readonly api = inject(AccountMarketApi);
   private readonly feedback = inject(Feedback);
   private readonly destroy = inject(DestroyRef);
+  private readonly count = inject(NotificationCount);
+  readonly compact = input(false);
   protected readonly page = signal(1);
   protected readonly pending = signal(false);
   private readonly version = signal(0);
@@ -105,7 +149,11 @@ export class Notifications {
   );
 
   protected label(type: string) {
-    return type.replaceAll(/[_.]/g, ' ');
+    return this.locale.t(categories.get(type) ?? 'notifications');
+  }
+  protected description(transition: string | null) {
+    const message = transition ? transitions.get(transition) : undefined;
+    return message ? this.locale.t(message) : null;
   }
 
   protected reload() {
@@ -114,6 +162,7 @@ export class Notifications {
 
   protected mark(id?: number) {
     if (!this.auth.marketplaceEligible() || this.pending()) return;
+    const account = this.auth.user()?.id;
     this.pending.set(true);
     this.api
       .readNotification(id)
@@ -122,7 +171,11 @@ export class Notifications {
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
-        next: () => this.reload(),
+        next: () => {
+          if (account !== this.auth.user()?.id) return;
+          this.reload();
+          this.count.reload();
+        },
         error: (error) => this.feedback.show(apiError(error), 'error'),
       });
   }

@@ -18,7 +18,10 @@ import { readState } from '../public/read-state';
   imports: [ReactiveFormsModule, LoadingIndicator],
   templateUrl: './profile.html',
   styleUrl: './profile.css',
-  host: { '(window:beforeunload)': 'beforeUnload($event)' },
+  host: {
+    '(window:beforeunload)': 'beforeUnload($event)',
+    '(window:aqar:before-language-reload)': 'beforeLanguageReload($event)',
+  },
 })
 export class Profile {
   protected readonly locale = inject(Locale);
@@ -142,7 +145,15 @@ export class Profile {
     return !this.auth.user() || !this.form.dirty || window.confirm(this.locale.t('unsavedProfile'));
   }
 
+  protected beforeLanguageReload(event: Event) {
+    if (!this.mayLeave()) event.preventDefault();
+    else this.languageReloadConfirmed = true;
+  }
+
+  private languageReloadConfirmed = false;
+
   protected beforeUnload(event: BeforeUnloadEvent) {
+    if (this.languageReloadConfirmed) return;
     if (this.auth.user() && this.form.dirty) event.preventDefault();
   }
 

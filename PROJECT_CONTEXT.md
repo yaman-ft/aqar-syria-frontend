@@ -1,5 +1,7 @@
 # Marketplace project context
 
+The [Phase 15 checkpoint](docs/phase-15-progress.md) covers the seeker workspace, preference lifecycle, recommendation contract and browser evidence.
+
 ## Phase 14 baseline and live status
 
 Phase 14 acceptance started on a clean `foundation-frontend` at `c1624ab9a3db146fb38d54f3eacbd8ae1ef7dbe4`. Laravel at `C:/laragon/www/aqar-syria-backend-main` is on `foundation-auth-updates` at `f3b7247b92b6acc80dbf00b74a15920f36e1ad78`.
@@ -41,3 +43,5 @@ The five supplied references are available locally. The original raster brand as
 ## Integration status
 
 The development proxy passed read-only endpoint checks. The live development catalog returned no listings. Positive listing, gallery, map and account scenarios passed in an isolated Laravel environment. The browser exercised real Sanctum signup, login, verification resend and logout with a test mail transport. Delivery through a real mailbox and signed-link acceptance in the deployment environment remain pending. The [detail API proposal](docs/public-listing-api-gap.md) describes the backend fields needed for approved public facts.
+
+[Phase 15.1 frontend](docs/phase-15-1-frontend.md) records the current authenticated home, locale and verification work.

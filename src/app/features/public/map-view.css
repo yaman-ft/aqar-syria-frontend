@@ -112,6 +112,13 @@
   background: var(--mist);
   border-color: var(--primary);
 }
+.marker-thumbnail {
+  flex: none;
+  inline-size: 58px;
+  block-size: 44px;
+  border-radius: 6px;
+  object-fit: cover;
+}
 .marker-list button {
   display: flex;
   align-items: center;

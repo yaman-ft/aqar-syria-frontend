@@ -26,6 +26,7 @@ import { ListingCard } from './listing-card';
 import { ListingGallery } from './listing-gallery';
 import { MapCanvas } from './map/map-canvas';
 import { ContactAction } from '../account/contact-action';
+import { ReportAction } from '../account/report-action';
 import { FavoriteAction } from '../account/favorite-action';
 import { MarketApi } from './market-api';
 import {
@@ -54,6 +55,7 @@ type Detail =
     LoadingIndicator,
     FavoriteAction,
     ContactAction,
+    ReportAction,
     MapCanvas,
   ],
   templateUrl: './listing-details.html',

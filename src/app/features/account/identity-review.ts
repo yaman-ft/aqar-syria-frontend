@@ -1,0 +1,169 @@
+﻿import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize, Subscription, switchMap } from 'rxjs';
+import { ApiService } from '../../core/api/api.service';
+import { apiError } from '../../core/api/api-error';
+import { AuthService } from '../../core/auth/auth.service';
+import { Locale } from '../../core/locale';
+
+type ReviewStatus = 'pending_review' | 'verified' | 'rejected' | 'revoked';
+interface Receipt {
+  id: number;
+  user_id: number | null;
+  status: ReviewStatus;
+  reason: string | null;
+  documents?: { id: number; mime: string; size: number }[];
+}
+const endpoint = '/api/v1/me/verifications';
+
+@Component({
+  selector: 'app-identity-review',
+  host: { '(window:focus)': 'refresh()' },
+  template: `
+    @if (auth.marketplaceEligible()) {
+      <section class="grid gap-3 border-t border-[var(--border)] pt-4">
+        <h2 class="text-xl">{{ locale.t('identityReview') }}</h2>
+        @if (problem(); as issue) {
+          <p role="alert">{{ locale.t(issue) }}</p>
+        }
+        @if (loaded()) {
+          <p role="status">
+            {{ locale.t(receipt() ? labels[receipt()!.status] : 'identityUnverified') }}
+          </p>
+          @if (receipt(); as review) {
+            @if (review.reason) {
+              <p dir="auto" class="wrap-anywhere">{{ review.reason }}</p>
+            }
+            @for (document of review.documents ?? []; track document.id) {
+              <a
+                class="text-link"
+                [href]="'/api/v1/verifications/' + review.id + '/documents/' + document.id"
+                >{{ locale.t('identityDownload') }} <bdi>{{ $index + 1 }}</bdi></a
+              >
+            }
+          }
+          @if (!receipt() || receipt()?.status === 'rejected' || receipt()?.status === 'revoked') {
+            <form class="grid gap-3" (submit)="submit($event, files)">
+              <label class="field"
+                >{{ locale.t('identityDocuments') }}
+                <input
+                  #files
+                  type="file"
+                  accept="image/jpeg,image/png,application/pdf"
+                  multiple
+                  required
+                />
+              </label>
+              <button type="submit" class="button justify-self-start" [disabled]="pending()">
+                {{ locale.t('identitySubmit') }}
+              </button>
+            </form>
+          }
+        }
+        <button
+          type="button"
+          class="text-link justify-self-start min-h-11"
+          [disabled]="pending()"
+          (click)="refresh()"
+        >
+          {{ locale.t(pending() ? 'loading' : 'retry') }}
+        </button>
+      </section>
+    }
+  `,
+})
+export class IdentityReview {
+  protected readonly auth = inject(AuthService);
+  protected readonly locale = inject(Locale);
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(ApiService);
+  private readonly destroy = inject(DestroyRef);
+  protected readonly receipt = signal<Receipt | null>(null);
+  protected readonly problem = signal<ReturnType<typeof apiError> | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly pending = signal(false);
+  private request?: Subscription;
+  private submitting = false;
+  protected readonly labels = {
+    pending_review: 'identityPending',
+    verified: 'identityVerified',
+    rejected: 'identityRejected',
+    revoked: 'identityRevoked',
+  } as const;
+
+  constructor() {
+    effect(() => {
+      const account = this.auth.marketplaceEligible() ? this.auth.user()?.id : null;
+      untracked(() => {
+        this.request?.unsubscribe();
+        this.loaded.set(false);
+        this.receipt.set(null);
+        this.problem.set(null);
+        if (account) this.refresh();
+      });
+    });
+  }
+
+  protected refresh() {
+    const account = this.auth.user()?.id;
+    if (!account || !this.auth.marketplaceEligible() || this.submitting) return;
+    this.request?.unsubscribe();
+    this.pending.set(true);
+    this.problem.set(null);
+    this.request = this.http
+      .get<{ data: Receipt[] }>(endpoint, { params: { per_page: 50 } })
+      .pipe(
+        switchMap(({ data }) => {
+          const receipt = data.find((item) => item.user_id === account);
+          return receipt
+            ? this.http.get<{ data: Receipt | null }>(endpoint + '/' + receipt.id)
+            : [{ data: null }];
+        }),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => this.pending.set(false)),
+      )
+      .subscribe({
+        next: ({ data }) => {
+          if (this.auth.user()?.id !== account) return;
+          this.receipt.set(data);
+          this.loaded.set(true);
+        },
+        error: (error) => this.problem.set(apiError(error)),
+      });
+  }
+
+  protected submit(event: Event, input: HTMLInputElement) {
+    event.preventDefault();
+    const account = this.auth.user()?.id;
+    if (!account || !this.auth.marketplaceEligible() || this.pending()) return;
+    const files = Array.from(input.files ?? []);
+    if (!files.length || files.length > 5 || files.some((file) => file.size > 10 * 1024 * 1024)) {
+      this.problem.set('invalid');
+      return;
+    }
+    const form = new FormData();
+    for (const file of files) form.append('documents[]', file);
+    this.submitting = true;
+    this.pending.set(true);
+    this.problem.set(null);
+    this.request = this.api
+      .csrf()
+      .pipe(
+        switchMap(() => this.http.post<{ data: Receipt }>(endpoint, form)),
+        takeUntilDestroyed(this.destroy),
+        finalize(() => {
+          this.submitting = false;
+          this.pending.set(false);
+        }),
+      )
+      .subscribe({
+        next: ({ data }) => {
+          if (this.auth.user()?.id !== account) return;
+          this.receipt.set(data);
+          input.value = '';
+        },
+        error: (error) => this.problem.set(apiError(error)),
+      });
+  }
+}

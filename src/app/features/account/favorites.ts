@@ -1,11 +1,9 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { Component, computed, inject, signal } from '@angular/core';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
-import { finalize, of, switchMap } from 'rxjs';
-import { apiError } from '../../core/api/api-error';
+import { of, switchMap } from 'rxjs';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { AuthService } from '../../core/auth/auth.service';
-import { Feedback } from '../../core/feedback/feedback.service';
 import { Locale } from '../../core/locale';
 import { LoadingIndicator } from '../../shared/loading-indicator';
 import { RequestFeedback } from '../../shared/request-feedback';
@@ -13,6 +11,7 @@ import { ListingCard } from '../public/listing-card';
 import { MarketApi } from '../public/market-api';
 import { readState } from '../public/read-state';
 import { AccountMarketApi } from './account-market-api';
+import { FavoriteState } from './favorite-state';
 
 @Component({
   imports: [RouterLink, ListingCard, LoadingIndicator, RequestFeedback],
@@ -41,7 +40,7 @@ import { AccountMarketApi } from './account-market-api';
               <button
                 type="button"
                 class="button secondary"
-                [disabled]="pending()"
+                [disabled]="favorites.pending(item.listing_id)"
                 (click)="remove(item.listing_id)"
               >
                 <i class="pi pi-heart-fill" aria-hidden="true"></i>{{ locale.t('remove') }}
@@ -101,15 +100,14 @@ export class Favorites {
   protected readonly permissions = inject(AuthPermissions);
   private readonly auth = inject(AuthService);
   private readonly api = inject(AccountMarketApi);
-  private readonly feedback = inject(Feedback);
-  private readonly destroy = inject(DestroyRef);
+  protected readonly favorites = inject(FavoriteState);
   protected readonly page = signal(1);
-  protected readonly pending = signal(false);
   private readonly version = signal(0);
   private readonly query = computed(() => ({
     user: this.permissions.has('listing_favorites') ? this.auth.user()?.id : null,
     page: this.page(),
     version: this.version(),
+    mutation: this.favorites.version(),
   }));
   protected readonly state = toSignal(
     toObservable(this.query).pipe(
@@ -125,20 +123,6 @@ export class Favorites {
   }
 
   protected remove(id: number) {
-    if (!this.permissions.has('listing_favorites') || this.pending()) return;
-    this.pending.set(true);
-    this.api
-      .setFavorite(id, false)
-      .pipe(
-        takeUntilDestroyed(this.destroy),
-        finalize(() => this.pending.set(false)),
-      )
-      .subscribe({
-        next: () => {
-          this.reload();
-          this.feedback.show('favoriteRemoved', 'success');
-        },
-        error: (error) => this.feedback.show(apiError(error), 'error'),
-      });
+    this.favorites.set(id, false);
   }
 }

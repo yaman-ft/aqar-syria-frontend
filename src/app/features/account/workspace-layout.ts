@@ -10,9 +10,22 @@ import { Locale } from '../../core/locale';
 import { Seo } from '../../core/seo';
 import { MarketHeader } from '../../layouts/market-header';
 import { LoadingIndicator } from '../../shared/loading-indicator';
+import { NotificationCount } from './notification-count';
 
 const links = [
-  { route: 'seeker', label: 'seekerWorkspace', icon: 'pi-search', capability: 'seeker_workspace' },
+  { route: 'seeker', label: 'accountOverview', icon: 'pi-search', capability: 'seeker_workspace' },
+  {
+    route: 'seeker/recommendations',
+    label: 'recommendations',
+    icon: 'pi-map',
+    capability: 'seeker_workspace',
+  },
+  {
+    route: 'seeker/preferences',
+    label: 'propertyPreferences',
+    icon: 'pi-sliders-h',
+    capability: 'seeker_workspace',
+  },
   { route: 'owner', label: 'ownerWorkspace', icon: 'pi-home', capability: 'owner_workspace' },
   {
     route: 'organization',
@@ -21,9 +34,14 @@ const links = [
     capability: 'organization_workspace',
   },
   { route: 'profile', label: 'profile', icon: 'pi-user' },
-  { route: 'favorites', label: 'favorites', icon: 'pi-heart', capability: 'listing_favorites' },
   {
-    route: 'contact-requests',
+    route: 'seeker/favorites',
+    label: 'favorites',
+    icon: 'pi-heart',
+    capability: 'listing_favorites',
+  },
+  {
+    route: 'seeker/contact-requests',
     label: 'contactRequests',
     icon: 'pi-envelope',
     capability: 'contact_requests',
@@ -66,9 +84,13 @@ const links = [
               <a
                 [routerLink]="['/account', link.route]"
                 routerLinkActive="current"
+                [routerLinkActiveOptions]="{ exact: link.route === 'seeker' }"
                 ariaCurrentWhenActive="page"
               >
                 <i class="pi" [class]="link.icon" aria-hidden="true"></i>{{ locale.t(link.label) }}
+                @if (link.route === 'notifications' && notifications.unread(); as unread) {
+                  <bdi class="ms-auto text-sm font-bold">{{ unread }}</bdi>
+                }
               </a>
             }
             <button
@@ -89,11 +111,15 @@ const links = [
                 <a
                   [routerLink]="['/account', link.route]"
                   routerLinkActive="current"
+                  [routerLinkActiveOptions]="{ exact: link.route === 'seeker' }"
                   ariaCurrentWhenActive="page"
                   (click)="drawer.close()"
                 >
                   <i class="pi" [class]="link.icon" aria-hidden="true"></i
                   >{{ locale.t(link.label) }}
+                  @if (link.route === 'notifications' && notifications.unread(); as unread) {
+                    <bdi class="ms-auto text-sm font-bold">{{ unread }}</bdi>
+                  }
                 </a>
               }
               <button
@@ -118,18 +144,28 @@ const links = [
 export class WorkspaceLayout {
   protected readonly locale = inject(Locale);
   protected readonly auth = inject(AuthService);
+  protected readonly notifications = inject(NotificationCount);
   private readonly permissions = inject(AuthPermissions);
   private readonly router = inject(Router);
   private readonly destroy = inject(DestroyRef);
   private readonly feedback = inject(Feedback);
   private readonly seo = inject(Seo);
   protected readonly navigation = computed(() =>
-    links.filter(
-      (link) =>
-        'unverified' in link ||
-        (this.auth.marketplaceEligible() &&
-          (!('capability' in link) || this.permissions.has(link.capability))),
-    ),
+    links
+      .filter(
+        (link) =>
+          'unverified' in link ||
+          (this.auth.marketplaceEligible() &&
+            (!('capability' in link) || this.permissions.has(link.capability))),
+      )
+      .map((link) => {
+        if (
+          !this.permissions.has('seeker_workspace') &&
+          (link.route === 'seeker/favorites' || link.route === 'seeker/contact-requests')
+        )
+          return { ...link, route: link.route.slice('seeker/'.length) };
+        return link;
+      }),
   );
   protected readonly role = computed(() => {
     const labels = [];
@@ -144,7 +180,7 @@ export class WorkspaceLayout {
     effect(() => {
       const state = this.auth.state().kind;
       const path = {
-        guest: '/auth/login',
+        guest: '/',
         forbidden: '/forbidden',
         unavailable: '/service-unavailable',
       }[state as 'guest' | 'forbidden' | 'unavailable'];

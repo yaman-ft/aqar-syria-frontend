@@ -1,0 +1,69 @@
+.wizard-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  color: var(--secondary-text);
+}
+.wizard-progress li {
+  padding-block: 0.5rem;
+  border-block-end: 2px solid var(--border);
+}
+.wizard-progress [aria-current='step'] {
+  border-color: var(--accent);
+  color: var(--primary-hover);
+  font-weight: 700;
+}
+.wizard-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+  min-inline-size: 0;
+}
+.full {
+  grid-column: 1 / -1;
+}
+.criterion {
+  align-self: start;
+  min-inline-size: 0;
+  padding: 0.65rem;
+}
+.criterion summary {
+  min-block-size: 44px;
+  padding-block: 0.55rem;
+  cursor: pointer;
+  font-weight: 700;
+}
+.criterion-fields {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.5rem;
+}
+.location-picker {
+  margin-block: 0.65rem;
+  max-block-size: 17rem;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--control-radius);
+}
+.location-picker li {
+  padding-inline: 0.65rem;
+  min-block-size: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-block-end: 1px solid var(--border);
+}
+.form-error {
+  color: var(--danger);
+  margin-block-start: 0.6rem;
+}
+@media (max-width: 650px) {
+  .wizard-progress {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wizard-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

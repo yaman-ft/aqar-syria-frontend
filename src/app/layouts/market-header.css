@@ -21,11 +21,24 @@ header {
     transform 0.28s;
 }
 .header-icon {
+  position: relative;
   display: grid;
   place-items: center;
   min-block-size: 44px;
   min-inline-size: 36px;
   color: var(--main-text);
+}
+.notification-badge {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: 1px;
+  min-inline-size: 1.1rem;
+  padding-inline: 0.18rem;
+  border-radius: 1rem;
+  background: var(--primary);
+  color: white;
+  font-size: 0.65rem;
+  text-align: center;
 }
 header.scrolled {
   inline-size: calc(100% - clamp(12px, 5vw, 100px));
@@ -168,6 +181,13 @@ nav .add-link:hover {
   }
 }
 @media (max-width: 600px) {
+  .header-logout {
+    min-inline-size: 32px;
+    padding-inline: 0.3rem;
+  }
+  .header-logout span {
+    display: none;
+  }
   .header-row {
     gap: 0.25rem;
   }

@@ -1,0 +1,30 @@
+import { MarketplaceCapability } from '../api/models';
+
+export function authorizedReturn(
+  url: string | null,
+  has: (capability: MarketplaceCapability) => boolean,
+): string | null {
+  if (!url || url.length > 1500 || /[\\\u0000-\u0020\u007f]/.test(url)) return null;
+  const [path] = url.split(/[?#]/, 1);
+  if (/^\/(?:listings(?:\/[a-z0-9-]{1,160})?|map|home|about-us)?$/.test(path)) return url;
+  if (/^\/account\/(?:profile|security|notifications)$/.test(path)) return url;
+  if (path === '/account/owner' && has('owner_workspace')) return url;
+  if (path === '/account/organization' && has('organization_workspace')) return url;
+  if (path === '/account/favorites' && has('listing_favorites')) return url;
+  if (/^\/account\/contact-requests(?:\/[1-9]\d{0,15})?$/.test(path) && has('contact_requests'))
+    return url;
+  if (!has('seeker_workspace')) return null;
+  if (
+    /^\/account\/seeker(?:\/(?:recommendations|preferences(?:\/new|\/[1-9]\d{0,15}\/edit)?))?$/.test(
+      path,
+    )
+  )
+    return url;
+  if (path === '/account/seeker/favorites' && has('listing_favorites')) return url;
+  if (
+    /^\/account\/seeker\/contact-requests(?:\/[1-9]\d{0,15})?$/.test(path) &&
+    has('contact_requests')
+  )
+    return url;
+  return null;
+}

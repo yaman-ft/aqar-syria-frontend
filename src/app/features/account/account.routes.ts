@@ -21,8 +21,8 @@ export const accountRoutes: Routes = [
   {
     path: 'seeker',
     canActivate: [workspaceGuard('seeker_workspace')],
-    data: { workspace: 'seeker' },
-    loadComponent: () => import('./workspace-overview').then((m) => m.WorkspaceOverview),
+    canActivateChild: [workspaceGuard('seeker_workspace')],
+    loadChildren: () => import('../seeker/seeker-routes').then((m) => m.seekerRoutes),
   },
   {
     path: 'owner',
@@ -48,6 +48,11 @@ export const accountRoutes: Routes = [
   },
   {
     path: 'contact-requests',
+    canActivate: [workspaceGuard('contact_requests')],
+    loadComponent: () => import('./sent-contacts').then((m) => m.SentContacts),
+  },
+  {
+    path: 'contact-requests/:id',
     canActivate: [workspaceGuard('contact_requests')],
     loadComponent: () => import('./sent-contacts').then((m) => m.SentContacts),
   },

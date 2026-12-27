@@ -2,7 +2,6 @@ import { Routes } from '@angular/router';
 import { authGuard, guestGuard } from './core/auth/auth.guard';
 
 import { RouteStatus } from './shared/route-status';
-import { AboutUsComponent } from './features/public/about-us/about-us.component';
 
 export const routes: Routes = [
   {
@@ -49,8 +48,8 @@ export const routes: Routes = [
   },
   {
     path: 'about-us',
-    data: { status: 'sessionUnavailable' },
-    component: AboutUsComponent,
+    loadComponent: () =>
+      import('./features/public/about-us/about-us.component').then((m) => m.AboutUsComponent),
   },
   {
     path: 'dashboard',

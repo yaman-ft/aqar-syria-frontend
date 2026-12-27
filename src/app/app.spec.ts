@@ -35,10 +35,10 @@ describe('Marketplace foundation', () => {
   it('switches document language and direction together', () => {
     const locale = TestBed.inject(Locale);
     expect(locale.current()).toBe('ar');
-    locale.toggle();
+    locale.setLanguage('en');
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
-    locale.toggle();
+    locale.setLanguage('ar');
     expect(document.documentElement.dir).toBe('rtl');
   });
 

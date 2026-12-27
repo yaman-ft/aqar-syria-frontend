@@ -10,6 +10,7 @@ export interface Location extends CatalogEntry<string> {
   country_id: number;
   parent_id: string | null;
   location_type: 'country' | 'governorate' | 'city' | 'district';
+  requires_client_confirmation?: boolean;
 }
 export interface Currency extends CatalogEntry {
   symbol: string;
@@ -64,6 +65,7 @@ export interface Page<T> {
   };
 }
 export interface MapMarker {
+  cover_image?: ListingMedia | null;
   id: number;
   slug: string;
   price: string;

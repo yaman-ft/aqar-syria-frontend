@@ -18,7 +18,7 @@ import { RequestFeedback } from '../../shared/request-feedback';
 import { ListingCard } from './listing-card';
 import { MapCanvas } from './map/map-canvas';
 import { MarketApi } from './market-api';
-import { Bounds, formatDecimal, MapMarker } from './market.models';
+import { Bounds, formatDecimal, MapMarker, mediaPath } from './market.models';
 import { readState } from './read-state';
 import { SearchForm } from './search-form';
 import { readSearch, searchError, searchQuery, SearchState } from './search-state';
@@ -100,7 +100,7 @@ export class MapView {
       id: marker.id,
       latitude: marker.public_latitude,
       longitude: marker.public_longitude,
-      label: this.markerPrice(marker, true),
+      label: this.markerPrice(marker),
     })),
   );
   protected readonly visibleMarkers = computed(() => {
@@ -175,20 +175,18 @@ export class MapView {
     void this.router.navigate(['/map'], { queryParams: searchQuery({ ...state, page: 1 }) });
   }
 
-  protected markerPrice(marker: MapMarker, compact = false) {
+  protected markerThumbnail(marker: MapMarker) {
+    return marker.cover_image ? mediaPath(marker.slug, marker.cover_image, 'thumbnail') : null;
+  }
+
+  protected markerPrice(marker: MapMarker) {
     const currencies = this.currencies();
     const code =
       currencies.kind === 'ready'
         ? currencies.value.find((item) => item.id === marker.currency_id)?.code
         : '';
     const language = this.locale.current();
-    const whole = marker.price.split('.')[0];
-    const amount =
-      compact && /^\d{7,}$/.test(whole)
-        ? new Intl.NumberFormat(language, { notation: 'compact', maximumFractionDigits: 2 }).format(
-            BigInt(whole),
-          )
-        : formatDecimal(marker.price, language);
+    const amount = formatDecimal(marker.price, language);
     const price = [amount, code].filter(Boolean).join(' ');
     return marker.rental_period ? price + ' / ' + marker.rental_period : price;
   }

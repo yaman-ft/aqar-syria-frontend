@@ -62,7 +62,21 @@ summary {
   border: 1px solid var(--border);
   border-radius: var(--control-radius);
   padding: 0.65rem;
-  font-weight: 700;
+  font: inherit;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+summary::-webkit-details-marker {
+  display: none;
+}
+summary::after {
+  content: '';
+  inline-size: 0.45rem;
+  block-size: 0.45rem;
+  border-right: 1px solid;
+  border-bottom: 1px solid;
+  transform: rotate(45deg);
 }
 .price-fields {
   position: absolute;

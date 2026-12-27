@@ -7,6 +7,17 @@ import { PublicListing } from '../public/market.models';
 
 const options = { headers: { Accept: 'application/json' }, transferCache: false, timeout: 10000 };
 
+export const reportReasons = {
+  fraud: 'reportFraud',
+  misleading_information: 'reportMisleading',
+  duplicate_listing: 'reportDuplicate',
+  inappropriate_content: 'reportInappropriate',
+  incorrect_price: 'reportPrice',
+  unavailable_property: 'reportUnavailable',
+  other: 'reportOther',
+} as const;
+export type ReportReason = keyof typeof reportReasons;
+
 export interface Favorite {
   id: number;
   listing_id: number;
@@ -28,6 +39,13 @@ interface SentContactRequest {
   status: 'new' | 'contacted' | 'closed';
   message: string;
   created_at: string;
+  contact_method: 'email';
+  listing?: { title: string; slug: string } | null;
+  status_changes?: readonly {
+    from_status: SentContactRequest['status'] | null;
+    to_status: SentContactRequest['status'];
+    created_at: string;
+  }[];
 }
 
 @Injectable({ providedIn: 'root' })
@@ -60,6 +78,21 @@ export class AccountMarketApi {
             ? this.http.put<Envelope<Favorite>>(url, {}, options)
             : this.http.delete<void>(url, options),
         ),
+      );
+  }
+
+  favoriteStatus(ids: readonly number[]) {
+    requireSafeIds(...ids);
+    return this.http
+      .get<Envelope<{ saved_listing_ids: readonly number[] }>>('/api/v1/me/favorites/status', {
+        ...options,
+        params: { 'listing_ids[]': ids },
+      })
+      .pipe(
+        map(({ data }) => {
+          requireSafeIds(...data.saved_listing_ids);
+          return data.saved_listing_ids;
+        }),
       );
   }
 
@@ -108,11 +141,17 @@ export class AccountMarketApi {
     );
   }
 
-  sentContacts(page: number) {
+  unreadNotifications() {
+    return this.http
+      .get<Envelope<{ unread_count: number }>>('/api/v1/me/notifications/unread-count', options)
+      .pipe(map(({ data }) => data.unread_count));
+  }
+
+  sentContacts(page: number, perPage = 20) {
     return this.http
       .get<Envelope<readonly SentContactRequest[]> & { links: { next: string | null } }>(
         '/api/v1/me/contact-requests',
-        { ...options, params: { page } },
+        { ...options, params: { page, per_page: perPage } },
       )
       .pipe(
         map((response) => {
@@ -120,5 +159,35 @@ export class AccountMarketApi {
           return response;
         }),
       );
+  }
+
+  sentContact(id: number) {
+    requireSafeIds(id);
+    return this.http
+      .get<Envelope<SentContactRequest>>('/api/v1/me/contact-requests/' + id, options)
+      .pipe(
+        map(({ data }) => {
+          requireSafeIds(data.id, data.listing_id);
+          if (data.id !== id) throw new Error('Unexpected contact request identifier');
+          return data;
+        }),
+      );
+  }
+
+  report(listingId: number, reason: ReportReason, description: string) {
+    requireSafeIds(listingId);
+    return this.api.csrf().pipe(
+      switchMap(() =>
+        this.http.post<unknown>(
+          '/api/v1/me/reports',
+          {
+            listing_id: listingId,
+            reason,
+            ...(description ? { description } : {}),
+          },
+          options,
+        ),
+      ),
+    );
   }
 }
