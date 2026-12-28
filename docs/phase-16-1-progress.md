@@ -1,0 +1,64 @@
+# Phase 16.1 defect register
+
+Starting revisions: Angular `39e1fa31b70fbedfb7de5efc5f4bf4f87b2f5f22`, Laravel `74740450d5075d49340ef39a8a8ce76da8c14f7f`. Existing branches and changes are preserved.
+
+| ID       | Severity | Reproduction and expected behavior                                                                      | Initial evidence and root cause                                                                                                                                         | Fix and regression target                                                                 | Acceptance                       |
+| -------- | -------- | ------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------- |
+| AUTH-1   | High     | Register, then open a protected screen. Expect an unverified session and verification instructions.     | `POST /api/v1/register` controller returns 201 after creation without web login. Signup displays a done step. Guest `GET /api/v1/me` returned 401 in Chrome.            | Establish web session and confirm it with `/me`. Test session identity and verified link. | Chrome signed link               |
+| AUTH-2   | Medium   | Open login, signup and reset. Expect in-field accessible visibility and consistent creation rules.      | External toggle in login/signup, no toggle in reset. Laravel uses default Password rules.                                                                               | Reuse input control and enforce new-password rules on both sides.                         | Chrome signup and Laravel reset  |
+| NAV-1    | High     | Sign in and follow primary navigation and sidebar destinations.                                         | Login and guest-home guard default to `/home`. Several account paths rely on capability and session checks. Specific user-reported failures still require reproduction. | Use capability-based landing, audit existing routes, keep error categories distinct.      | Chrome owner/seeker routes       |
+| NOTIFY-1 | High     | Seeker submits contact request. Owner opens alert and expects one notification and the matching detail. | Existing contact recipient resolver checks policy. `GET /me/notifications` omits subject ID. Unread count refreshes on navigation.                                      | Project policy-checked contact link metadata and refresh badge on visible tab.            | Chrome queue and badge           |
+| GEO-1    | High     | Select Damascus and set coordinates in Aleppo. Expect field-level rejection.                            | Property validation checks range, pair and catalog existence without administrative containment. No local boundary asset found.                                         | Verify licensed boundary coverage before using canonical polygon checks.                  | Chrome and API                   |
+| SEARCH-1 | Medium   | Choose several amenities and reload. Expect all-selected filtering and readable selection.              | Existing native multi-select and URL contract already represent amenity IDs. Interaction requires a simpler mobile control.                                             | Improve selection without modifying search semantics.                                     | Chrome URL refresh               |
+| MEDIA-1  | High     | Upload selected files after creating a property. Expect managed images and recoverable errors.          | Phase 16 verified multipart success with GD enabled on a test server. Exact current failure not yet reproduced.                                                         | Inspect effective PHP limits and processing; validate real upload.                        | Chrome 503 and persistence       |
+| MAP-1    | High     | Open public listing with/without an authorized center. Expect matching marker or explanatory state.     | Public visibility and catalog center eligibility are assessed by Laravel. Exact failing listing not yet reproduced.                                                     | Trace public serialization and map state, preserve private coordinates.                   | Chrome with and without a center |
+| ABOUT-1  | Medium   | Open About Us in each locale. Expect complete localized information and actionable links.               | Existing About component and route present.                                                                                                                             | Complete missing product and trust content.                                               | Chrome AR/EN                     |
+
+## Stabilization checkpoints
+
+### Account and navigation
+
+Registration retains normalized email uniqueness, existing soft-deletion behavior and rate limits. The browser obtains the CSRF cookie, posts registration and reads /api/v1/me. Laravel rotates the authenticated web session and queues the signed verification email. Password creation requires eight or more characters, ASCII uppercase and lowercase, a digit and a symbol. The shared field preserves focus and selection when toggling visibility. Verification supports refresh, resend and logout. The same browser advances to the workspace after following the signed link. A second browser requires its own login.
+
+The avatar menu uses initials and server-provided capabilities. Workspace landing takes priority over public home for authenticated members.
+
+| Prefix                | Access                                                                                       | Sidebar and reachable destinations                                           |
+| --------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| /account/owner        | owner_workspace                                                                              | Overview, properties, listings, verification, renewals and incoming contacts |
+| /account/seeker       | seeker_workspace                                                                             | Overview, preferences, recommendations, favorites and sent contacts          |
+| /account/organization | organization_workspace                                                                       | Existing organization context entry point                                    |
+| /account              | Verified marketplace access for profile and notifications, authenticated access for security | Profile, notifications and security                                          |
+| Backend /admin        | Filament access                                                                              | Normal navigation to the backend origin                                      |
+
+The initial Chrome baseline reproduced the signed-up guest state and confirmed guest redirection to login. Code inspection found the default member redirect to public /home. A generic sidebar service failure was not reproduced in the initial baseline. No route-specific cause was assigned without evidence.
+
+### Contact and badge
+
+The outbox and queue deliver a redacted notification after resolving the recipient. The feed exposes personal_contact_request_id for matching personal creation notifications. The detail endpoint rechecks access. Organization deliveries retain their existing policy and overview destination. Private data stay in memory. The badge reads the count on visible-tab polling every 45 seconds, focus, route changes and successful read mutations.
+
+### Geographic validation and public maps
+
+The private editor draws the governorate outline from the authorized location boundary endpoint. Laravel validates changed coordinates or location combinations against the authoritative polygon and preserves existing records on unrelated edits. Coverage ends at governorate level. Records without a mapped governorate retain pair and range validation. No existing records were rewritten.
+
+Public details use reviewed, opted-in approximate centers and load Leaflet when the map approaches the viewport. An absent center displays a message. The isolated default catalog contained zero eligible public centers. For the positive browser case, a vetted public city center was set only in the disposable fixture. Chrome rendered the correct marker and the API returned 33.51, 36.29, with the exact point absent. [Pinned boundaries](https://www.geoboundaries.org/api/current/gbOpen/SYR/ADM1/) and [Damascus city coordinates](https://www.geonames.org/170654).
+
+### Search, media and About
+
+Amenity checkboxes use active reference data, search, individual removal and clear-all. Search retains repeatable amenity_ids[] and all-selected semantics. About is populated in Arabic and English with the platform purpose, audience, steps, trust practices and links.
+
+Multipart requests use effective server limits, processing availability and localized feedback. The old PHP server returned 503 with GD unavailable and preserved the gallery. The isolated corrected runtime persisted two images after reload. Chrome verified publication through Filament and the approved public image. Catalog and listing privacy remain controlled by Laravel. The local PHP ini now enables GD and EXIF, with 5 MiB file and 80 MiB request limits. The already-running regular PHP server requires a reload to pick up that configuration.
+
+### Browser evidence
+
+Chrome used disposable PostgreSQL aqar_test_phase16_browser. The test read the real signed email from the log transport. The actual marketplace enqueue action and queue worker delivered the contact notification. The authorized owner reached the matching record and marking it read reduced the badge. The seeker received a 403 when calling the personal owner detail endpoint directly. About layouts passed overflow checks at 360, 390, 768, 1024, 1440 and 1920 pixels in each locale. Chrome verified the canonical repeated amenity filters in the actual request, excluded the fixture with one unrelated amenity, and retained filters through map navigation, refresh and browser history. The duplicate email returned 422 after normalization. An invalid email or weak password blocked the form submission. An updated cover image survived reload, and signing out invalidated /api/v1/me. Direct loads of all 17 owner, seeker and shared destinations succeeded without API 4xx or 5xx. Chrome also showed the unavailable state when the disposable fixture temporarily omitted the public center.
+
+Local review directory .review/phase-16-1/ contains the browser scripts and screenshots. Key images include about-ar.png, about-en.png, signup-en.png, verification-en.png, owner-menu-en.png, owner-en.png, seeker-en.png, notifications-en.png, amenities-en.png, property-map-valid.png, property-map-invalid.png, media-en.png, listing-public-photo.png listing-public-map.png, listing-public-map-unavailable.png, mobile-ar.png and mobile-en.png.
+
+### Technical checks
+
+- Angular production build, unit tests (58), ESLint, Prettier, npm audit (0 vulnerabilities) and Git diff check passed.
+- Laravel PostgreSQL ran on aqar_test_phase16. The first full run had 146 passes and a failing property fixture that selected an unspecified location and submitted a point outside the intended governorate. The fixture now uses the canonical Damascus city and asserts rejection for a point in Aleppo. The full rerun passed all 147 tests with 1,548 assertions. A separate filtered run for AuthApiTest, ManagePropertyControllerTest, TrustAndNotificationsTest, PersonalOwnerWorkspaceTest and PropertyMedia passed 53 tests and 538 assertions.
+- Explicit Laravel Pint checks passed on all changed PHP files, and Git diff check passed. A dirty-tree Pint run additionally reported existing out-of-scope Filament work present in the shared workspace during verification.
+- Composer audit reported 58 advisories across 13 packages: Laravel framework, Symfony HTTP foundation, HTTP kernel, routing, MIME, mailer and error handler, Guzzle, CommonMark, Carbon, OpenSpout, Eloquent Power Joins and phpdotenv. Dependency remediation and verification of a production-like deployment remain release gates. External SMTP delivery was outside this fixture.
+
+Status is PARTIAL. The organization workspace, live SMTP and scheduler timing, a full assistive technology pass and production configuration were outside the verified browser paths. The old running PHP server and pending dependency remediation must be addressed before using this checkpoint as a Phase 17 release baseline.

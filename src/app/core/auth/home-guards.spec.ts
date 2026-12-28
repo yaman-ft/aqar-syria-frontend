@@ -1,4 +1,4 @@
-﻿import { TestBed } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
 import {
   ActivatedRouteSnapshot,
   provideRouter,
@@ -18,7 +18,8 @@ describe('marketplace home access', () => {
         {
           provide: AuthService,
           useValue: {
-            refresh: () => of(null),
+            refresh: () => of(kind === 'verified' || kind === 'unverified' ? { id: 1 } : null),
+            user: () => ({ marketplace_capabilities: ['owner_workspace'] }),
             state: () => ({ kind }),
             marketplaceEligible: () => kind === 'verified',
           },
@@ -44,15 +45,15 @@ describe('marketplace home access', () => {
     );
   });
 
-  it('redirects an eligible user to the authenticated home', async () => {
+  it('redirects an eligible user to their workspace', async () => {
     const { guest, member, router } = configure('verified');
     const redirect = await guest();
-    expect(typeof redirect !== 'boolean' && router.serializeUrl(redirect)).toBe('/home');
-    expect(await member()).toBe(true);
+    expect(typeof redirect !== 'boolean' && router.serializeUrl(redirect)).toBe('/account/owner');
+    expect(String(await member())).toBe('/account/owner');
   });
 
   it.each([
-    ['unverified', '/account/security'],
+    ['unverified', '/auth/verify-email'],
     ['forbidden', '/forbidden'],
   ] as const)('blocks %s accounts from member home', async (kind, path) => {
     const { member, router } = configure(kind);

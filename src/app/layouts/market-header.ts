@@ -23,6 +23,36 @@ export class MarketHeader {
   protected readonly permissions = inject(AuthPermissions);
   protected readonly notificationCount = inject(NotificationCount);
   readonly compact = input(false);
+  protected workspaceLinks() {
+    return [
+      { path: '/account/seeker', label: 'seekerWorkspace', capability: 'seeker_workspace' },
+      { path: '/account/owner', label: 'ownerWorkspace', capability: 'owner_workspace' },
+      {
+        path: '/account/organization',
+        label: 'organizationWorkspace',
+        capability: 'organization_workspace',
+      },
+    ].filter(
+      (
+        link,
+      ): link is {
+        path: string;
+        label: 'seekerWorkspace' | 'ownerWorkspace' | 'organizationWorkspace';
+        capability: 'seeker_workspace' | 'owner_workspace' | 'organization_workspace';
+      } =>
+        this.permissions.has(
+          link.capability as 'seeker_workspace' | 'owner_workspace' | 'organization_workspace',
+        ),
+    );
+  }
+  protected workspaceLabel() {
+    const current = this.workspaceLinks().find((link) => this.router.url.startsWith(link.path));
+    return (
+      current?.label ??
+      this.workspaceLinks().find((link) => link.path === this.permissions.landing())?.label ??
+      (this.auth.marketplaceEligible() ? 'personalWorkspace' : 'verificationPending')
+    );
+  }
   readonly redirectAfterLogout = input(true);
   protected readonly expanded = signal(false);
   protected readonly switching = signal(false);

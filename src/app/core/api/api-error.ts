@@ -7,6 +7,7 @@ type ApiError =
   | 'resourceMissing'
   | 'conflict'
   | 'expired'
+  | 'uploadTooLarge'
   | 'invalid'
   | 'limited'
   | 'serverError'
@@ -25,6 +26,8 @@ export function apiError(error: unknown): ApiError {
       return 'resourceMissing';
     case 409:
       return 'conflict';
+    case 413:
+      return 'uploadTooLarge';
     case 419:
       return 'expired';
     case 422:

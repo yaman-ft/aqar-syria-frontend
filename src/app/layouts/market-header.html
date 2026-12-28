@@ -3,7 +3,7 @@
   <div class="market-container header-row">
     <a
       class="brand"
-      [routerLink]="auth.marketplaceEligible() ? '/home' : '/'"
+      [routerLink]="auth.user() ? permissions.landing() : '/'"
       (click)="expanded.set(false)"
       ><app-brand-logo
     /></a>
@@ -29,11 +29,11 @@
         (keydown.escape)="expanded.set(false); menuButton.focus()"
       >
         <a
-          [routerLink]="auth.marketplaceEligible() ? '/home' : '/'"
+          [routerLink]="auth.user() ? permissions.landing() : '/'"
           routerLinkActive="current"
           [routerLinkActiveOptions]="{ exact: true }"
           (click)="expanded.set(false)"
-          >{{ locale.t('home') }}</a
+          >{{ locale.t(auth.user() ? 'myWorkspace' : 'home') }}</a
         >
         <a
           routerLink="/listings"
@@ -81,7 +81,7 @@
           <span lang="ar">عربي</span>
         }
       </button>
-      @if (auth.user()) {
+      @if (auth.user(); as user) {
         @if (permissions.has('listing_favorites')) {
           <a
             class="header-icon"
@@ -110,21 +110,50 @@
             }
           </a>
         }
-        @if (!compact()) {
+
+        <button
+          type="button"
+          class="user-avatar"
+          popovertarget="market-account-menu"
+          [attr.aria-label]="locale.t('profile')"
+          aria-controls="market-account-menu"
+        >
+          <span aria-hidden="true">{{
+            (user.first_name || user.email).slice(0, 1).toUpperCase()
+          }}</span>
+        </button>
+        <div id="market-account-menu" #accountMenu popover class="card account-menu">
+          <p>
+            <strong dir="auto">{{ user.first_name }} {{ user.last_name }}</strong>
+          </p>
+          <p class="muted">{{ locale.t(workspaceLabel()) }}</p>
+          <a [routerLink]="permissions.landing()" (click)="accountMenu.hidePopover()">{{
+            locale.t('myWorkspace')
+          }}</a>
+          @if (auth.marketplaceEligible()) {
+            <a routerLink="/account/profile" (click)="accountMenu.hidePopover()">{{
+              locale.t('profile')
+            }}</a>
+            <a routerLink="/account/security" (click)="accountMenu.hidePopover()">{{
+              locale.t('security')
+            }}</a>
+          }
+          @if (workspaceLinks().length > 1) {
+            @for (link of workspaceLinks(); track link.path) {
+              <a [routerLink]="link.path" (click)="accountMenu.hidePopover()">{{
+                locale.t(link.label)
+              }}</a>
+            }
+          }
           <button
             type="button"
-            class="button secondary header-logout"
+            class="button secondary"
             [disabled]="!!auth.pending()"
-            [attr.aria-label]="locale.t('logout')"
-            (click)="signOut()"
+            (click)="accountMenu.hidePopover(); signOut()"
           >
-            <i class="pi pi-sign-out" aria-hidden="true"></i>
-            <span>{{ locale.t('logout') }}</span>
+            {{ locale.t('logout') }}
           </button>
-        }
-        <a class="account" [routerLink]="permissions.landing()" (click)="expanded.set(false)">{{
-          locale.t(auth.state().kind === 'unverified' ? 'verificationPending' : 'dashboard')
-        }}</a>
+        </div>
       } @else if (auth.state().kind === 'initializing') {
         <span class="session-placeholder" role="status"
           ><span class="sr-only">{{ locale.t('loading') }}</span></span

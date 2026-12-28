@@ -12,7 +12,7 @@ The Angular feature is lazy-loaded under `/account/owner`. The existing account 
 | `/renewals`                                                                                  | Paginated personal renewal requests with decision and expiration information.                                                                                                                |
 | `/contact-requests`, `/contact-requests/:id`                                                 | Paginated personal inbox, contact details, status history and notes.                                                                                                                         |
 
-The sidebar links to the shared profile, notification and security routes. The notification feed returns event type and transition without resource IDs. Workspace links point to relevant collections. Verification notifications remain generic because the feed omits subject type. Opening a resource or refreshing it reads current backend state.
+The sidebar links to the shared profile, notification and security routes. The notification feed includes a contact request ID for a personal creation notification addressed to its current personal recipient. The link opens that authorized inbox record. Other workspace notifications use collection links where available. Opening a resource or refreshing it reads current backend state.
 
 The Angular feature keeps private state in component memory. Destroying the owner shell tears down protected views and their subscriptions. The gallery clears and revokes temporary object URLs. Mutations use relative URLs and Angular XSRF support. Server pagination uses boolean next-page availability and never navigates to a server-provided URL.
 

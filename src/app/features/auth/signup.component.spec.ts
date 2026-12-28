@@ -1,21 +1,29 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Locale } from '../../core/locale';
 import { SignupComponent } from './signup.component';
+
+@Component({ template: '' })
+class VerificationStub {}
 
 describe('Marketplace signup', () => {
   let fixture: ComponentFixture<SignupComponent>;
   let host: HTMLElement;
   let http: HttpTestingController;
-  const password = ' fixture-password ';
+  const password = ' Fixture-password-1 ';
   const register = { method: 'POST', url: '/api/v1/register' };
   const csrf = { method: 'GET', url: '/sanctum/csrf-cookie' };
 
   beforeEach(async () => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([{ path: 'auth/verify-email', component: VerificationStub }]),
+      ],
     });
     fixture = TestBed.createComponent(SignupComponent);
     host = fixture.nativeElement;
@@ -31,7 +39,7 @@ describe('Marketplace signup', () => {
   function fill(values: Record<string, string>) {
     for (const [field, value] of Object.entries(values)) {
       const input = host.querySelector<HTMLInputElement>(
-        `[name="${field}"], [formControlName="${field}"]`,
+        `[name="${field}"], [formControlName="${field}"], #signup-${field === 'password_confirmation' ? 'confirm' : field}`,
       )!;
       input.value = value;
       input.dispatchEvent(new Event('input'));
@@ -69,7 +77,7 @@ describe('Marketplace signup', () => {
     ['seeker', '', null],
     ['owner', '+31 20 123 4567', '+31 20 123 4567'],
   ] as const)(
-    'sends only the %s contract after CSRF and shows the login handoff',
+    'sends only the %s contract after CSRF and refreshes the new session and opens verification',
     async (role, input, phone) => {
       await details(role);
       fill({ phone: input });
@@ -94,10 +102,16 @@ describe('Marketplace signup', () => {
         { data: { id: 1, email_verified_at: null } },
         { status: 201, statusText: 'Created' },
       );
+      http.expectOne({ method: 'GET', url: '/api/v1/me' }).flush({
+        data: {
+          id: 1,
+          status: 'active',
+          email_verified_at: null,
+          authorization_roles: ['property_owner'],
+        },
+      });
       await fixture.whenStable();
-      expect(host.querySelector('h1')?.textContent).toContain('تم إنشاء حسابك بنجاح');
-      expect(host.querySelector('a[href="/auth/login"]')).not.toBeNull();
-      expect(host.querySelector('input[type="password"]')).toBeNull();
+      expect(TestBed.inject(Router).url).toBe('/auth/verify-email');
     },
   );
 

@@ -15,7 +15,7 @@ export abstract class OwnerPage {
   protected readonly auth = inject(AuthService);
   protected readonly route = inject(ActivatedRoute);
   protected readonly destroy = inject(DestroyRef);
-  protected readonly error = signal<ReturnType<typeof apiError> | null>(null);
+  protected readonly error = signal<ReturnType<typeof apiError> | 'uploadUnsupported' | null>(null);
   protected readonly fields = signal<Record<string, string[]>>({});
   protected readonly busy = signal(false);
   private readonly reads = signal(0);

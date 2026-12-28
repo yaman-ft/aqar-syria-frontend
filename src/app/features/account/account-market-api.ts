@@ -26,6 +26,7 @@ export interface Favorite {
 }
 
 interface NotificationEntry {
+  personal_contact_request_id?: number | null;
   id: number;
   type: string;
   transition: string | null;

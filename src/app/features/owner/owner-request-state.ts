@@ -24,6 +24,6 @@ import { Locale } from '../../core/locale';
 export class OwnerRequestState {
   protected readonly locale = inject(Locale);
   readonly loading = input.required<boolean>();
-  readonly error = input.required<ReturnType<typeof apiError> | null>();
+  readonly error = input.required<ReturnType<typeof apiError> | 'uploadUnsupported' | null>();
   readonly fields = input.required<Record<string, string[]>>();
 }

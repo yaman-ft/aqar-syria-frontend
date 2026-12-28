@@ -132,54 +132,39 @@
                 <small class="field-error" id="signup-phone-error">{{ locale.t(error) }}</small>
               }
             </label>
-            <label class="field"
-              >{{ locale.t('password') }} *
-              <input
-                [type]="visible() ? 'text' : 'password'"
-                dir="ltr"
-                formControlName="password"
-                autocomplete="new-password"
-                minlength="8"
-                required
-                [attr.aria-invalid]="!!fieldError('password')"
-                [attr.aria-describedby]="
-                  fieldError('password')
-                    ? 'signup-password-hint signup-password-error'
-                    : 'signup-password-hint'
-                "
+            <div class="field">
+              <label for="signup-password">{{ locale.t('password') }} *</label>
+              <app-password-field
+                fieldId="signup-password"
+                [control]="form.controls.password"
+                [invalid]="!!fieldError('password')"
+                description="signup-password-rules"
               />
-              <small id="signup-password-hint" class="muted">{{
-                locale.t('passwordLength')
-              }}</small>
+              <ul id="signup-password-rules" class="muted">
+                @for (rule of passwordRequirements; track rule.key) {
+                  <li>
+                    <span aria-hidden="true">{{
+                      rule.test(form.controls.password.value) ? '✓ ' : '○ '
+                    }}</span>{{ locale.t(rule.key) }}
+                  </li>
+                }
+              </ul>
               @if (fieldError('password'); as error) {
-                <small class="field-error" id="signup-password-error">{{ locale.t(error) }}</small>
+                <small class="field-error" role="alert">{{ locale.t(error) }}</small>
               }
-            </label>
-            <label class="field"
-              >{{ locale.t('confirmPassword') }} *
-              <input
-                [type]="visible() ? 'text' : 'password'"
-                dir="ltr"
-                formControlName="password_confirmation"
-                autocomplete="new-password"
-                required
-                [attr.aria-invalid]="!!fieldError('password_confirmation')"
-                [attr.aria-describedby]="
-                  fieldError('password_confirmation') ? 'signup-confirm-error' : null
-                "
+            </div>
+            <div class="field">
+              <label for="signup-confirm">{{ locale.t('confirmPassword') }} *</label>
+              <app-password-field
+                fieldId="signup-confirm"
+                [control]="form.controls.password_confirmation"
+                [invalid]="!!fieldError('password_confirmation')"
+                [description]="fieldError('password_confirmation') ? 'signup-confirm-error' : null"
               />
               @if (fieldError('password_confirmation'); as error) {
                 <small class="field-error" id="signup-confirm-error">{{ locale.t(error) }}</small>
               }
-            </label>
-            <button
-              type="button"
-              class="text-link password-toggle"
-              [attr.aria-pressed]="visible()"
-              (click)="visible.set(!visible())"
-            >
-              {{ locale.t('signupShowPasswords') }}
-            </button>
+            </div>
             <button type="submit" class="button" [disabled]="pending()">
               {{ locale.t(pending() ? 'loading' : 'signup') }}
             </button>

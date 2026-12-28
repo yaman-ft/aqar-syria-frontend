@@ -36,6 +36,12 @@
               )
             }}
           </p>
+          @if (current.media_limits?.processing_available === false) {
+            <p role="alert">{{ locale.t('processingUnavailable') }}</p>
+          }
+          @if (uploadDone()) {
+            <p role="status">{{ tr('تم حفظ الصور', 'Images saved') }}</p>
+          }
           <label
             >{{ tr('اختيار صور JPEG أو PNG أو WebP', 'Select JPEG, PNG or WebP images') }}
             <input
@@ -43,9 +49,16 @@
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
+              icon="pi-piupload"
               (change)="select($event, true)"
-              [disabled]="busy() || loading() || uncertainUpload()"
+              [disabled]="
+                busy() ||
+                loading() ||
+                uncertainUpload() ||
+                current.media_limits?.processing_available === false
+              "
             />
+            <i class="pi pi-upload" aria-hidden="true"></i>
           </label>
           <div class="owner-grid">
             @for (preview of previews(); track preview.url) {
@@ -58,7 +71,7 @@
           </div>
           <div class="owner-actions">
             @if (uncertainUpload()) {
-              <button class="button secondary" [disabled]="loading()" (click)="reload()">
+              <button class="button secondary" [disabled]="busy() || loading()" (click)="reload()">
                 {{ tr('تحقق من الصور المحفوظة', 'Check saved images') }}
               </button>
               <span>{{

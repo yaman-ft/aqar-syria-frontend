@@ -8,11 +8,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { Locale } from '../../core/locale';
 import { Feedback } from '../../core/feedback/feedback.service';
+import { PasswordField } from '../../shared/password-field';
 import { BrandLogo } from '../../shared/brand-logo';
 import { authorizedReturn } from '../../core/auth/return-url';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, BrandLogo],
+  imports: [ReactiveFormsModule, RouterLink, BrandLogo, PasswordField],
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
 })
@@ -31,7 +32,6 @@ export class LoginComponent {
     password: new FormControl('', { nonNullable: true, validators: Validators.required }),
   });
   protected readonly pending = signal(false);
-  protected readonly visible = signal(false);
   private readonly feedback = inject(Feedback);
 
   protected submit() {
@@ -58,10 +58,7 @@ export class LoginComponent {
                   this.permissions.has(capability),
                 )
               : null;
-            void this.router.navigateByUrl(
-              destination ??
-                (this.auth.marketplaceEligible() ? '/home' : this.permissions.landing()),
-            );
+            void this.router.navigateByUrl(destination ?? this.permissions.landing());
           } else {
             const kind = this.auth.state().kind;
             if (kind === 'unavailable' || kind === 'forbidden') {

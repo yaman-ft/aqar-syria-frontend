@@ -25,7 +25,7 @@ export class AuthPermissions {
   }
 
   landing() {
-    if (this.auth.state().kind === 'unverified') return '/account/security';
+    if (this.auth.state().kind === 'unverified') return '/auth/verify-email';
     if (this.has('organization_workspace')) return '/account/organization';
     if (this.has('owner_workspace')) return '/account/owner';
     if (this.has('seeker_workspace')) return '/account/seeker';

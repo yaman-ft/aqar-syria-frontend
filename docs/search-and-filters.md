@@ -1,5 +1,7 @@
 # Search and filters
 
+The amenity picker supports searching active reference options and removing one or all selections. Listing and map search retain the selected IDs in the URL.
+
 Browser query parameters are the search source of truth. Submit/reset, order and previous/next actions route through the same serialization. Typing in the draft form does not issue API calls. Changing filters resets the page and changing the property type clears incompatible attribute controls.
 
 The active location hierarchy uses catalog UUIDs, repeated `location_ids[]` and a country filter. Amenities use repeated `amenity_ids[]`. Attributes send JSON in the `attributes` query parameter with `attribute_id`, `operator` and `value`. Catalog definitions select integer, decimal, boolean, text, date or catalog options. Numeric/date criteria support equality, lower and upper bounds, and inclusive ranges. Select criteria use exact option IDs and membership where supported.

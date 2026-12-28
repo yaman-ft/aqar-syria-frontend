@@ -65,6 +65,13 @@ export class SearchForm {
   });
   protected readonly countries = signal<readonly import('./market.models').CatalogEntry[]>([]);
   protected readonly amenities = signal<readonly import('./market.models').Amenity[]>([]);
+  protected readonly amenityKeyword = signal('');
+  protected readonly matchingAmenities = computed(() => {
+    const query = this.amenityKeyword().trim().toLowerCase();
+    return this.amenities().filter((item) =>
+      this.name(item, this.locale.current())?.toLowerCase().includes(query),
+    );
+  });
   protected readonly base = this.fb.group({
     purpose: this.fb.control<SearchState['purpose']>(''),
     keyword: '',
@@ -80,6 +87,22 @@ export class SearchForm {
     max_area: '',
     amenity_ids: this.fb.control<string[]>([]),
   });
+  protected changeAmenity(id: string, event: Event) {
+    this.toggleAmenity(id, (event.target as HTMLInputElement).checked);
+  }
+
+  protected toggleAmenity(id: string, checked: boolean) {
+    const control = this.base.controls.amenity_ids;
+    const values = control.value.filter((value) => value !== id);
+    control.setValue(checked ? [...values, id] : values);
+    control.markAsDirty();
+  }
+
+  protected clearAmenities() {
+    this.base.controls.amenity_ids.setValue([]);
+    this.base.controls.amenity_ids.markAsDirty();
+  }
+
   private readonly selectedType = this.base.controls.property_type_id;
   private readonly country = toSignal(this.base.controls.country_id.valueChanges, {
     initialValue: '',

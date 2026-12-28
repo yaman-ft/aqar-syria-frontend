@@ -1,4 +1,6 @@
 import { KeyValuePipe } from '@angular/common';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { containsPoint, RegionBoundary } from './location-boundary';
 import { Component, inject, signal } from '@angular/core';
 import {
   FormControl,
@@ -9,7 +11,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { Router } from '@angular/router';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   Attribute,
   AttributeValue,
@@ -80,9 +82,37 @@ export class PropertyEditor extends OwnerEditor {
     availability_status: this.fb.control<PropertyInput['availability_status']>('available'),
     amenity_ids: this.fb.control<number[]>([]),
   });
+  private readonly coordinateEdits = toSignal(this.form.valueChanges);
+  protected outsideBoundary() {
+    this.coordinateEdits();
+    const geometry = this.boundary();
+    const raw = this.form.getRawValue();
+    if (
+      !geometry ||
+      !raw.private_latitude ||
+      !raw.private_longitude ||
+      this.form.controls.private_latitude.invalid ||
+      this.form.controls.private_longitude.invalid
+    )
+      return false;
+    const existing = this.property();
+    if (
+      existing &&
+      raw.location_id === existing.location_id &&
+      raw.private_latitude === existing.private_latitude &&
+      raw.private_longitude === existing.private_longitude
+    )
+      return false;
+    return !containsPoint(geometry, Number(raw.private_longitude), Number(raw.private_latitude));
+  }
   protected readonly attributes = new FormRecord<FormControl<AttributeValue>>({});
   protected readonly showMap = signal(false);
   protected readonly privatePin = signal<MapPin[]>([]);
+  private readonly polygon = signal<{ id: string; boundary: RegionBoundary | null } | null>(null);
+  protected boundary() {
+    const data = this.polygon();
+    return data?.id === this.locationParent() ? (data?.boundary ?? null) : null;
+  }
   protected readonly locationTrail = signal<Location[]>([]);
   protected readonly locationParent = signal('');
   protected readonly locationOptions = signal<Location[]>([]);
@@ -96,6 +126,18 @@ export class PropertyEditor extends OwnerEditor {
 
   constructor() {
     super();
+    this.watch(
+      () => {
+        const id = this.locationParent();
+        return id
+          ? this.api.boundary(id).pipe(
+              map((boundary) => ({ id, boundary })),
+              catchError(() => of(null)),
+            )
+          : of(null);
+      },
+      (result) => this.polygon.set(result),
+    );
     this.watch(
       () =>
         forkJoin({
@@ -231,6 +273,11 @@ export class PropertyEditor extends OwnerEditor {
     this.attributes.markAllAsTouched();
     const raw = this.form.getRawValue();
     if (this.loading()) return;
+    if (this.outsideBoundary()) {
+      this.step.set(1);
+      this.error.set('invalid');
+      return;
+    }
     if (this.form.invalid || this.attributes.invalid || !raw.property_type_id) {
       this.step.set(
         !raw.property_type_id

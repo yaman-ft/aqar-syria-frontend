@@ -86,10 +86,10 @@
           <section class="card mt-5">
             <h2>{{ locale.t('approx') }}</h2>
             <p class="muted my-2">{{ locale.t('approxText') }}</p>
-            @defer (on interaction(showMap)) {
+            @defer (on viewport) {
               <app-map-canvas [pins]="detailPins()" [initialCenter]="center" />
             } @placeholder {
-              <button #showMap type="button" class="button secondary">{{ locale.t('map') }}</button>
+              <p role="status">{{ locale.t('loading') }}</p>
             }
             @if (item.location_id) {
               <a
@@ -100,6 +100,8 @@
               >
             }
           </section>
+        } @else {
+          <p class="card mt-5 muted">{{ locale.t('publicLocationMissing') }}</p>
         }
       </div>
     </div>

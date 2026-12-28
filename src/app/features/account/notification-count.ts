@@ -1,7 +1,21 @@
+import { DOCUMENT } from '@angular/common';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { catchError, combineLatest, filter, map, of, startWith, switchMap } from 'rxjs';
+import {
+  catchError,
+  distinctUntilChanged,
+  exhaustMap,
+  filter,
+  fromEvent,
+  map,
+  merge,
+  of,
+  startWith,
+  switchMap,
+  timer,
+  withLatestFrom,
+} from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { AccountMarketApi } from './account-market-api';
 
@@ -11,26 +25,37 @@ export class NotificationCount {
   private readonly api = inject(AccountMarketApi);
   private readonly router = inject(Router);
   private readonly revision = signal(0);
+  private readonly revisions = toObservable(this.revision);
+  private readonly document = inject(DOCUMENT);
   private readonly account = computed(() =>
     this.auth.marketplaceEligible() && !this.auth.pending() ? (this.auth.user()?.id ?? null) : null,
   );
   private readonly response = toSignal(
-    combineLatest([
-      toObservable(this.account),
-      toObservable(this.revision),
-      this.router.events.pipe(
-        filter((event) => event instanceof NavigationEnd),
-        startWith(null),
-      ),
-    ]).pipe(
-      switchMap(([account]) =>
-        account === null
-          ? of(null)
-          : this.api.unreadNotifications().pipe(
+    toObservable(this.account).pipe(
+      distinctUntilChanged(),
+      switchMap((account) => {
+        if (account === null) return of(null);
+        const visible = fromEvent(this.document, 'visibilitychange').pipe(
+          startWith(null),
+          map(() => !this.document.hidden),
+        );
+        return merge(
+          timer(0, 45_000),
+          this.revisions,
+          this.router.events.pipe(filter((event) => event instanceof NavigationEnd)),
+          fromEvent(this.document, 'visibilitychange'),
+          fromEvent(this.document.defaultView ?? this.document, 'focus'),
+        ).pipe(
+          withLatestFrom(visible),
+          filter(([, isVisible]) => isVisible),
+          exhaustMap(() =>
+            this.api.unreadNotifications().pipe(
               map((count) => ({ account, count })),
               catchError(() => of(null)),
             ),
-      ),
+          ),
+        );
+      }),
     ),
   );
   readonly unread = computed(() => {

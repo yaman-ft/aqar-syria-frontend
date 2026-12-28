@@ -74,13 +74,20 @@ const transitions: ReadonlyMap<string, Message> = new Map([
               <div>
                 <p>
                   <strong
-                    ><bdi>{{ label(item.type) }}</bdi></strong
+                    ><bdi>{{
+                      item.type === 'contact' && item.transition === 'created'
+                        ? locale.t('newContactNotification')
+                        : label(item.type)
+                    }}</bdi></strong
                   >
                 </p>
                 @if (description(item.transition); as message) {
                   <p>{{ message }}</p>
                 }
-                @if (ownerDestination(item.type, item.transition); as destination) {
+                @if (
+                  ownerDestination(item.type, item.transition, item.personal_contact_request_id);
+                  as destination
+                ) {
                   <a class="text-link block" [routerLink]="destination.route">{{
                     locale.t(destination.label)
                   }}</a>
@@ -158,6 +165,7 @@ export class Notifications {
   protected ownerDestination(
     type: string,
     transition: string | null,
+    contactId?: number | null,
   ): { route: string; label: Message } | null {
     if (!this.permissions.has('owner_workspace')) return null;
     switch (type) {
@@ -168,7 +176,12 @@ export class Notifications {
         return { route: '/account/owner/renewals', label: 'ownerRenewals' };
       case 'contact':
         return transition === 'created'
-          ? { route: '/account/owner/contact-requests', label: 'ownerContacts' }
+          ? contactId && Number.isSafeInteger(contactId) && contactId > 0
+            ? {
+                route: '/account/owner/contact-requests/' + contactId,
+                label: 'openContactNotification',
+              }
+            : { route: '/account/owner/contact-requests', label: 'ownerContacts' }
           : null;
       default:
         return null;

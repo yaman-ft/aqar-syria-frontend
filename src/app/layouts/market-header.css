@@ -181,13 +181,6 @@ nav .add-link:hover {
   }
 }
 @media (max-width: 600px) {
-  .header-logout {
-    min-inline-size: 32px;
-    padding-inline: 0.3rem;
-  }
-  .header-logout span {
-    display: none;
-  }
   .header-row {
     gap: 0.25rem;
   }
@@ -226,4 +219,34 @@ nav .add-link:hover {
   header {
     transition: none;
   }
+}
+
+.user-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  flex: 0 0 40px;
+  border-radius: 50%;
+  background: var(--light-teal);
+  color: var(--primary);
+  font-weight: 700;
+}
+.account-menu {
+  position: fixed;
+  inset: auto;
+  inset-block-start: var(--header-height);
+  inset-inline-end: var(--gutter);
+  max-inline-size: min(18rem, calc(100vw - 2 * var(--gutter)));
+  max-block-size: calc(100dvh - var(--header-height));
+  overflow: auto;
+  margin: 0;
+}
+.account-menu:popover-open {
+  display: grid;
+  gap: 0.55rem;
+}
+.account-menu a {
+  padding: 0.5rem;
+  border-radius: var(--control-radius);
 }

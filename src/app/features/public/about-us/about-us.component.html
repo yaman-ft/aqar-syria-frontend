@@ -1,0 +1,28 @@
+<app-market-header />
+<main id="main-content" class="market-container about" tabindex="-1">
+  <header class="card about-hero">
+    <div>
+      <h1>{{ locale.current() === 'ar' ? 'من نحن' : 'About Us' }}</h1>
+      <p>
+        {{
+          locale.current() === 'ar'
+            ? 'AqarSyriaNL، منصة عقارية للبحث عن العقارات وعرضها في سوريا.'
+            : 'AqarSyriaNL is a marketplace for finding and advertising properties in Syria.'
+        }}
+      </p>
+      <div class="flex flex-wrap gap-3">
+        <a class="button" routerLink="/listings">{{ locale.t('browse') }}</a>
+        <a class="button secondary" routerLink="/map">{{ locale.t('map') }}</a>
+      </div>
+    </div>
+    <img src="/market-architecture-900.jpg" width="900" height="450" alt="" />
+  </header>
+  <div class="about-sections">
+    @for (section of sections; track section.title[1]) {
+      <section class="card">
+        <h2>{{ section.title[languageIndex()] }}</h2>
+        <p>{{ section.copy[languageIndex()] }}</p>
+      </section>
+    }
+  </div>
+</main>

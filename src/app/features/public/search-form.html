@@ -130,14 +130,53 @@
     >{{ locale.t('maxArea') }}<input inputmode="decimal" formControlName="max_area" maxlength="15"
   /></label>
   @if (amenities().length) {
-    <label class="field"
-      >{{ locale.t('amenities') }}
-      <select multiple size="4" formControlName="amenity_ids">
-        @for (amenity of amenities(); track amenity.id) {
-          <option [value]="amenity.id">{{ name(amenity, locale.current()) }}</option>
-        }
-      </select>
-    </label>
+    <details class="amenity-picker">
+      <summary>{{ locale.t('amenities') }} ({{ base.controls.amenity_ids.value.length }})</summary>
+      <div class="grid gap-2">
+        <p class="muted">{{ locale.t('allSelectedAmenities') }}</p>
+        <div class="flex flex-wrap gap-2">
+          @for (amenity of amenities(); track amenity.id) {
+            @if (base.controls.amenity_ids.value.includes('' + amenity.id)) {
+              <button
+                type="button"
+                class="button secondary"
+                (click)="toggleAmenity('' + amenity.id, false)"
+                [attr.aria-label]="
+                  locale.t('removeAmenity') + ' ' + name(amenity, locale.current())
+                "
+              >
+                {{ name(amenity, locale.current()) }} <span aria-hidden="true">×</span>
+              </button>
+            }
+          }
+        </div>
+        <label class="field"
+          >{{ locale.t('searchAmenities') }}
+          <input #amenitySearch type="search" (input)="amenityKeyword.set(amenitySearch.value)" />
+        </label>
+        <fieldset class="amenity-options">
+          <legend class="sr-only">{{ locale.t('amenities') }}</legend>
+          @for (amenity of matchingAmenities(); track amenity.id) {
+            <label>
+              <input
+                type="checkbox"
+                [checked]="base.controls.amenity_ids.value.includes('' + amenity.id)"
+                (change)="changeAmenity('' + amenity.id, $event)"
+              />
+              {{ name(amenity, locale.current()) }}
+            </label>
+          }
+        </fieldset>
+        <button
+          type="button"
+          class="text-link justify-self-start"
+          (click)="clearAmenities()"
+          [disabled]="!base.controls.amenity_ids.value.length"
+        >
+          {{ locale.t('clearAmenities') }}
+        </button>
+      </div>
+    </details>
   }
   @if (definitions().length) {
     <fieldset>

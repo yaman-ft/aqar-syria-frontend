@@ -10,11 +10,15 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
-import { finalize, Observable, switchMap } from 'rxjs';
+import { Router, RouterLink } from '@angular/router';
+import { finalize, Observable, of, switchMap } from 'rxjs';
 import { ApiService, SignupRequest } from '../../core/api/api.service';
 import { apiError } from '../../core/api/api-error';
 import { Locale } from '../../core/locale';
+import { AuthService } from '../../core/auth/auth.service';
+import { AuthPermissions } from '../../core/auth/auth-permissions';
+import { PasswordField } from '../../shared/password-field';
+import { passwordPolicy, passwordRequirements } from './password-policy';
 import { BrandLogo } from '../../shared/brand-logo';
 
 type Field = keyof SignupRequest;
@@ -26,13 +30,17 @@ const roles = [
 ] as const;
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink, BrandLogo],
+  imports: [ReactiveFormsModule, RouterLink, BrandLogo, PasswordField],
   templateUrl: './signup.component.html',
   styleUrl: './signup.component.css',
 })
 export class SignupComponent {
   protected readonly locale = inject(Locale);
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
+  private readonly permissions = inject(AuthPermissions);
+  private readonly router = inject(Router);
+  protected readonly passwordRequirements = passwordRequirements;
   private readonly destroy = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -44,7 +52,6 @@ export class SignupComponent {
   protected readonly pending = signal(false);
   protected readonly attempted = signal(false);
   protected readonly message = signal<Message | null>(null);
-  protected readonly visible = signal(false);
   private readonly rejected = signal<Partial<Record<Field, Message>>>({});
   protected readonly form = this.fb.group({
     account_type: this.fb.control<SignupRequest['account_type'] | ''>('', Validators.required),
@@ -52,7 +59,7 @@ export class SignupComponent {
     last_name: ['', [Validators.required, Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
     phone: ['', Validators.maxLength(32)],
-    password: ['', [Validators.required, Validators.minLength(8)]],
+    password: ['', [Validators.required, passwordPolicy]],
     password_confirmation: ['', Validators.required],
   });
 
@@ -85,7 +92,7 @@ export class SignupComponent {
       return 'emailInvalid';
     }
     if (field === 'email' && control.invalid) return 'emailInvalid';
-    if (field === 'password' && control.invalid) return 'passwordLength';
+    if (field === 'password' && control.invalid) return 'signupPasswordRejected';
     if (control.hasError('maxlength'))
       return field === 'phone' ? 'signupPhoneLength' : 'signupNameLength';
     if (field === 'password_confirmation' && control.value !== this.form.controls.password.value)
@@ -95,7 +102,6 @@ export class SignupComponent {
 
   protected changeRole() {
     this.attempted.set(false);
-    this.visible.set(false);
     this.message.set(null);
     this.step.set('role');
     this.focus('h1');
@@ -152,20 +158,19 @@ export class SignupComponent {
       .csrf()
       .pipe(
         switchMap(() => this.api.register(request)),
+        switchMap((response) => (response.status === 201 ? this.auth.refresh() : of(null))),
         takeUntilDestroyed(this.destroy),
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
-        next: (response) => {
-          if (response.status !== 201) {
+        next: (user) => {
+          if (!user) {
             this.message.set('signupStatusUnknown');
             this.focus('#signup-status');
             return;
           }
           this.form.reset();
-          this.visible.set(false);
-          this.step.set('done');
-          this.focus('h1');
+          void this.router.navigateByUrl(this.permissions.landing(), { replaceUrl: true });
         },
         error: (error: unknown) => this.handleError(error),
       });

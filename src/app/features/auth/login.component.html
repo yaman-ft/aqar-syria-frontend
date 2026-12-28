@@ -23,33 +23,24 @@
       @if (form.controls.email.touched && form.controls.email.invalid) {
         <p id="email-error" class="field-error">{{ locale.t('emailInvalid') }}</p>
       }
-      <label class="field"
-        >{{ locale.t('password') }}
-        <input
-          formControlName="password"
-          [type]="visible() ? 'text' : 'password'"
-          dir="ltr"
+      <div class="field">
+        <label for="login-password">{{ locale.t('password') }}</label>
+        <app-password-field
+          fieldId="login-password"
           autocomplete="current-password"
-          required
-          [attr.aria-invalid]="form.controls.password.touched && form.controls.password.invalid"
-          [attr.aria-describedby]="
+          [control]="form.controls.password"
+          [invalid]="form.controls.password.touched && form.controls.password.invalid"
+          [description]="
             form.controls.password.touched && form.controls.password.invalid
               ? 'password-error'
               : null
           "
         />
-      </label>
+      </div>
       @if (form.controls.password.touched && form.controls.password.invalid) {
         <p id="password-error" class="field-error">{{ locale.t('passwordRequired') }}</p>
       }
-      <button
-        class="reveal text-link"
-        type="button"
-        [attr.aria-pressed]="visible()"
-        (click)="visible.update((value) => !value)"
-      >
-        {{ locale.t(visible() ? 'hidePassword' : 'showPassword') }}
-      </button>
+
       <button class="button" type="submit" [disabled]="pending()">
         {{ locale.t(pending() ? 'loading' : 'login') }}
       </button>

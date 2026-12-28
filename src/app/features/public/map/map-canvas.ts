@@ -12,6 +12,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import type { GeoJsonObject } from 'geojson';
 import type { LayerGroup, Map as LeafletMap } from 'leaflet';
 import { Locale } from '../../../core/locale';
 import type { Bounds } from '../market.models';
@@ -34,6 +35,7 @@ export class MapCanvas {
   readonly pins = input.required<readonly MapPin[]>();
   readonly selectedId = input<number | null>(null);
   readonly initialCenter = input<readonly [number, number] | null>(null);
+  readonly boundary = input<GeoJsonObject | null>(null);
   readonly focusRegion = input<string | null>(null);
   readonly viewport = output<Bounds>();
   readonly selected = output<number>();
@@ -56,6 +58,18 @@ export class MapCanvas {
   constructor() {
     afterNextRender(() => {
       void this.mount();
+    });
+    effect((onCleanup) => {
+      const library = this.library();
+      const geometry = this.boundary();
+      const map = this.map;
+      if (!library || !geometry || !map) return;
+      const outline = library
+        .geoJSON(geometry, { interactive: false, style: { color: '#0f766e', fillOpacity: 0.07 } })
+        .addTo(map);
+      if (outline.getBounds().isValid())
+        map.fitBounds(outline.getBounds(), { padding: [20, 20], maxZoom: 12, animate: false });
+      onCleanup(() => outline.remove());
     });
     effect(() => this.draw(this.library(), this.pins(), this.selectedId(), this.zoomLevel()));
     effect(() => {

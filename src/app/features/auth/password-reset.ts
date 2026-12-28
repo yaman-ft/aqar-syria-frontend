@@ -7,10 +7,12 @@ import { apiError } from '../../core/api/api-error';
 import { ApiService } from '../../core/api/api.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { Feedback } from '../../core/feedback/feedback.service';
+import { PasswordField } from '../../shared/password-field';
+import { passwordRequirements } from './password-policy';
 import { Locale } from '../../core/locale';
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, PasswordField],
   template: `
     <section class="market-container section">
       <form class="card grid gap-4 mx-auto max-w-lg" [formGroup]="form" (ngSubmit)="submit()">
@@ -33,24 +35,30 @@ import { Locale } from '../../core/locale';
               maxlength="255"
           /></label>
           @if (resetting) {
-            <label class="field"
-              >{{ locale.t('password')
-              }}<input
-                type="password"
-                autocomplete="new-password"
-                formControlName="password"
-                required
-                minlength="8"
-            /></label>
-            <label class="field"
-              >{{ locale.t('confirmPassword')
-              }}<input
-                type="password"
-                autocomplete="new-password"
-                formControlName="password_confirmation"
-                required
-                minlength="8"
-            /></label>
+            <div class="field">
+              <label for="reset-password">{{ locale.t('password') }}</label>
+              <app-password-field
+                fieldId="reset-password"
+                [control]="form.controls.password"
+                description="reset-rules"
+              />
+              <ul id="reset-rules" class="muted">
+                @for (rule of passwordRequirements; track rule.key) {
+                  <li>
+                    <span aria-hidden="true">{{
+                      rule.test(form.controls.password.value) ? '✓ ' : '○ '
+                    }}</span>{{ locale.t(rule.key) }}
+                  </li>
+                }
+              </ul>
+            </div>
+            <div class="field">
+              <label for="reset-confirm">{{ locale.t('confirmPassword') }}</label>
+              <app-password-field
+                fieldId="reset-confirm"
+                [control]="form.controls.password_confirmation"
+              />
+            </div>
           }
           <button type="submit" class="button" [disabled]="pending()">
             {{ locale.t(pending() ? 'loading' : 'forgotPassword') }}
@@ -68,6 +76,7 @@ export class PasswordReset {
   private readonly auth = inject(AuthService);
   private readonly feedback = inject(Feedback);
   private readonly destroy = inject(DestroyRef);
+  protected readonly passwordRequirements = passwordRequirements;
   protected readonly resetting = this.route.snapshot.routeConfig?.path !== 'forgot-password';
   protected readonly token = this.route.snapshot.queryParamMap.get('token') ?? '';
   protected readonly pending = signal(false);
@@ -84,7 +93,11 @@ export class PasswordReset {
   protected submit() {
     if (this.pending() || this.done()) return;
     const data = this.form.getRawValue();
-    if (this.form.invalid || (this.resetting && (!this.token || data.password.length < 8))) {
+    if (
+      this.form.invalid ||
+      (this.resetting &&
+        (!this.token || this.passwordRequirements.some(({ test }) => !test(data.password))))
+    ) {
       this.feedback.show('invalid', 'error');
       return;
     }

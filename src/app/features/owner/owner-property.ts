@@ -22,6 +22,7 @@ export class OwnerProperty extends OwnerPage {
   protected readonly verification = signal<Verification | null>(null);
   protected readonly files = signal<File[]>([]);
   protected readonly previews = signal<{ file: File; url: string }[]>([]);
+  protected readonly uploadDone = signal(false);
   protected readonly uncertainUpload = signal(false);
   protected readonly label = ownerLabel;
   private readonly refresh = signal(0);
@@ -64,19 +65,27 @@ export class OwnerProperty extends OwnerPage {
     this.error.set(null);
     const input = event.target as HTMLInputElement;
     const files = Array.from(input.files ?? []);
+    this.uploadDone.set(false);
     const limits = this.property()?.media_limits;
     const validTypes = image
       ? ['image/jpeg', 'image/png', 'image/webp']
       : ['application/pdf', 'image/jpeg', 'image/png'];
+    if (files.some((file) => !validTypes.includes(file.type))) {
+      input.value = '';
+      this.error.set(image ? 'uploadUnsupported' : 'invalid');
+      return;
+    }
+    const size = files.reduce((bytes, file) => bytes + file.size, 0);
     if (
-      files.some((file) => !validTypes.includes(file.type)) ||
-      (image &&
-        limits &&
-        (files.length + this.images().length > limits.max_images ||
-          files.some((file) => file.size > limits.max_kibibytes * 1024)))
+      image &&
+      limits &&
+      (files.length + this.images().length > limits.max_images ||
+        (limits.max_batch_files && files.length > limits.max_batch_files) ||
+        (limits.max_request_bytes && size >= limits.max_request_bytes) ||
+        files.some((file) => file.size > limits.max_kibibytes * 1024))
     ) {
       input.value = '';
-      this.error.set('invalid');
+      this.error.set('uploadTooLarge');
       return;
     }
     this.files.set(files);
@@ -89,7 +98,10 @@ export class OwnerProperty extends OwnerPage {
     this.uncertainUpload.set(true);
     this.clearFiles();
     input.value = '';
-    this.mutate(upload, () => this.reload());
+    this.mutate(upload, () => {
+      this.uploadDone.set(true);
+      this.reload();
+    });
   }
 
   protected saveAlt(image: Media, text: string) {

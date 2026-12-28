@@ -21,6 +21,11 @@ export const routes: Routes = [
           import('./features/auth/signup.component').then((m) => m.SignupComponent),
       },
       {
+        path: 'verify-email',
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/auth/verify-email').then((m) => m.VerifyEmail),
+      },
+      {
         path: 'forgot-password',
         loadComponent: () => import('./features/auth/password-reset').then((m) => m.PasswordReset),
       },

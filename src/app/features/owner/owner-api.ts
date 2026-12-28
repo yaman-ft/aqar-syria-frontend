@@ -1,3 +1,4 @@
+import type { RegionBoundary } from './location-boundary';
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { map } from 'rxjs';
@@ -55,7 +56,13 @@ export interface Property extends PropertyInput {
   attributes: NonNullable<PropertyInput['attributes']>;
   amenity_ids: number[];
   location_trail: Location[];
-  media_limits: { max_images: number; max_kibibytes: number };
+  media_limits: {
+    max_images: number;
+    max_kibibytes: number;
+    max_batch_files?: number;
+    max_request_bytes?: number;
+    processing_available?: boolean;
+  };
   public_latitude?: string;
   public_longitude?: string;
 }
@@ -287,6 +294,12 @@ export class OwnerApi {
   media(id: string) {
     return this.data<Media[]>(this.mediaUrl(id));
   }
+  boundary(id: string) {
+    return this.data<RegionBoundary | null>(
+      personal + '/locations/' + encodeURIComponent(id) + '/boundary',
+    );
+  }
+
   upload(id: string, files: readonly File[]) {
     return this.data<Media[]>(this.mediaUrl(id), 'POST', this.files('images[]', files));
   }

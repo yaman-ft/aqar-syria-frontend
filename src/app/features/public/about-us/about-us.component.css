@@ -1,0 +1,38 @@
+.about {
+  display: grid;
+  gap: 1.5rem;
+  padding-block: clamp(1rem, 5vw, 4rem);
+}
+.about-hero {
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+  background: var(--light-teal);
+}
+.about-hero h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  color: var(--main-text);
+}
+.about-hero img {
+  inline-size: 100%;
+  block-size: auto;
+  border-radius: var(--radius);
+}
+.about p {
+  color: var(--secondary-text);
+  line-height: 1.75;
+  margin-block: 0.75rem;
+}
+.about-sections {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+}
+.about-sections h2 {
+  font-size: 1.25rem;
+}
+@media (min-width: 768px) {
+  .about-hero {
+    grid-template-columns: 1fr 1fr;
+  }
+}

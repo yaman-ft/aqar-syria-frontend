@@ -55,7 +55,7 @@ describe('owner workspace authorization', () => {
     expect(guard()).toBe(true);
     expect(TestBed.inject(AuthPermissions).has('seeker_workspace')).toBe(true);
     kind.set('unverified');
-    expect(String(guard())).toBe(String(router.parseUrl('/account/security')));
+    expect(String(guard())).toBe(String(router.parseUrl('/auth/verify-email')));
   });
 });
 
