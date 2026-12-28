@@ -5,9 +5,13 @@
 @if (contact(); as request) {
   <div class="owner-stack">
     <article class="card owner-card">
-      <a class="text-link" [routerLink]="['/account/owner/listings', request.listing_id]"
-        >{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</a
-      >
+      @if (organizationMode) {
+        <p>{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</p>
+      } @else {
+        <a class="text-link" [routerLink]="['/account/owner/listings', request.listing_id]"
+          >{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</a
+        >
+      }
       <span class="owner-badge">{{ label(request.status, locale.current()) }}</span>
       <p class="owner-description" dir="auto">{{ request.message }}</p>
       @if (request.shared_contact) {

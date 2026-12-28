@@ -1,5 +1,5 @@
-﻿import { HttpClient } from '@angular/common/http';
-import { Component, DestroyRef, effect, inject, signal, untracked } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Component, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { finalize, Subscription, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
@@ -11,6 +11,7 @@ type ReviewStatus = 'pending_review' | 'verified' | 'rejected' | 'revoked';
 interface Receipt {
   id: number;
   user_id: number | null;
+  organization_id: number | null;
   status: ReviewStatus;
   reason: string | null;
   documents?: { id: number; mime: string; size: number }[];
@@ -23,7 +24,9 @@ const endpoint = '/api/v1/me/verifications';
   template: `
     @if (auth.marketplaceEligible()) {
       <section class="grid gap-3 border-t border-[var(--border)] pt-4">
-        <h2 class="text-xl">{{ locale.t('identityReview') }}</h2>
+        <h2 class="text-xl">
+          {{ locale.t(organization() ? 'organizationVerification' : 'identityReview') }}
+        </h2>
         @if (problem(); as issue) {
           <p role="alert">{{ locale.t(issue) }}</p>
         }
@@ -74,6 +77,7 @@ const endpoint = '/api/v1/me/verifications';
   `,
 })
 export class IdentityReview {
+  readonly organization = input<number | null>(null);
   protected readonly auth = inject(AuthService);
   protected readonly locale = inject(Locale);
   private readonly http = inject(HttpClient);
@@ -94,6 +98,7 @@ export class IdentityReview {
 
   constructor() {
     effect(() => {
+      this.organization();
       const account = this.auth.marketplaceEligible() ? this.auth.user()?.id : null;
       untracked(() => {
         this.request?.unsubscribe();
@@ -107,6 +112,7 @@ export class IdentityReview {
 
   protected refresh() {
     const account = this.auth.user()?.id;
+    const organization = this.organization();
     if (!account || !this.auth.marketplaceEligible() || this.submitting) return;
     this.request?.unsubscribe();
     this.pending.set(true);
@@ -115,7 +121,11 @@ export class IdentityReview {
       .get<{ data: Receipt[] }>(endpoint, { params: { per_page: 50 } })
       .pipe(
         switchMap(({ data }) => {
-          const receipt = data.find((item) => item.user_id === account);
+          const receipt = data.find((item) =>
+            organization === null
+              ? item.user_id === account
+              : item.organization_id === organization,
+          );
           return receipt
             ? this.http.get<{ data: Receipt | null }>(endpoint + '/' + receipt.id)
             : [{ data: null }];
@@ -125,7 +135,7 @@ export class IdentityReview {
       )
       .subscribe({
         next: ({ data }) => {
-          if (this.auth.user()?.id !== account) return;
+          if (this.auth.user()?.id !== account || this.organization() !== organization) return;
           this.receipt.set(data);
           this.loaded.set(true);
         },
@@ -136,6 +146,7 @@ export class IdentityReview {
   protected submit(event: Event, input: HTMLInputElement) {
     event.preventDefault();
     const account = this.auth.user()?.id;
+    const organization = this.organization();
     if (!account || !this.auth.marketplaceEligible() || this.pending()) return;
     const files = Array.from(input.files ?? []);
     if (!files.length || files.length > 5 || files.some((file) => file.size > 10 * 1024 * 1024)) {
@@ -150,7 +161,14 @@ export class IdentityReview {
     this.request = this.api
       .csrf()
       .pipe(
-        switchMap(() => this.http.post<{ data: Receipt }>(endpoint, form)),
+        switchMap(() =>
+          this.http.post<{ data: Receipt }>(
+            organization === null
+              ? endpoint
+              : `/api/v1/organizations/${organization}/verifications`,
+            form,
+          ),
+        ),
         takeUntilDestroyed(this.destroy),
         finalize(() => {
           this.submitting = false;
@@ -159,7 +177,7 @@ export class IdentityReview {
       )
       .subscribe({
         next: ({ data }) => {
-          if (this.auth.user()?.id !== account) return;
+          if (this.auth.user()?.id !== account || this.organization() !== organization) return;
           this.receipt.set(data);
           input.value = '';
         },

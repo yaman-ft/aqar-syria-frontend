@@ -45,6 +45,11 @@ export const routes: Routes = [
       },
     ],
   },
+  {
+    path: 'organization-invitations/respond',
+    loadComponent: () =>
+      import('./features/organizations/invitation-response').then((m) => m.InvitationResponse),
+  },
   { path: 'forbidden', data: { status: 'forbidden' }, component: RouteStatus },
   {
     path: 'service-unavailable',

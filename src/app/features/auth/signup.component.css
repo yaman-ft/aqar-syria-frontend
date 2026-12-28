@@ -42,6 +42,9 @@ legend {
   border-radius: var(--radius);
   cursor: pointer;
 }
+.unavailable-role {
+  cursor: default;
+}
 .role-card:has(input:checked) {
   background: var(--mist);
   border-color: var(--primary);

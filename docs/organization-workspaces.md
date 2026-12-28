@@ -1,0 +1,20 @@
+# Organization workspaces
+
+| Angular destination                                                         | Backend contract                                                                                                                                             |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| /account/organizations                                                      | GET /api/v1/organization-applications for the applicant, with pagination.                                                                                    |
+| /account/organizations/apply                                                | POST /api/v1/organizations with agency or developer type, Arabic and English names, optional contact and registration data. Filament owns review.            |
+| /account/organization                                                       | Existing organization directory, switch and context endpoints. The server confirms membership before the workspace uses the context.                         |
+| /account/organization/profile                                               | GET and PATCH the selected organization. The private editable profile is only shown when Laravel returns the authorized representation.                      |
+| /account/organization/members                                               | Admin listing and update endpoints. Laravel enforces permitted roles and status changes, including protection of the last administrator.                     |
+| /account/organization/invitations                                           | Admin invitation listing and creation. The backend determines the invited employee role and can revoke an older outstanding invitation on reissue.           |
+| /organization-invitations/respond                                           | Email fragment link. The token is removed from the visible URL, retained only in memory through sign-in, and POSTed to the actual accept or reject endpoint. |
+| /account/organization/verification                                          | Organization submission with the existing private uploader and the requester's verification receipts.                                                        |
+| /account/organization/contact-requests                                      | Advertiser inbox with the selected organization filter and Laravel assignment-aware access.                                                                  |
+| /account/organization/properties and /account/organization/listings         | Authorized resource boards and assignment actions. The listing board supports assignment history and submission.                                             |
+| /account/organization/properties/new and /account/organization/listings/new | Shared property and listing editors with the selected organization scope.                                                                                    |
+| /account/organization/contact-requests/:id                                  | Existing CRM detail scoped to the currently selected organization.                                                                                           |
+
+Company administrators get member and invitation actions. Employees get context, profile and the backend-authorized contact inbox. Developers share the organization routes according to the roles on their selected membership. The dashboard displays actual identity and role data. Aggregate metrics and secure projects or units require supported contracts. Organization property and listing pages show authorized records and offer separate assignment actions to company administrators. Listing assignment history is available. The property API does not expose a matching assignment-history collection. Organization property and listing editing and renewal remain pending.
+
+[Phase 17 checkpoint](phase-17-frontend.md)

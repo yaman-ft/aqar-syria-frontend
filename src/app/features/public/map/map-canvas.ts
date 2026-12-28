@@ -71,6 +71,11 @@ export class MapCanvas {
         map.fitBounds(outline.getBounds(), { padding: [20, 20], maxZoom: 12, animate: false });
       onCleanup(() => outline.remove());
     });
+    effect(() => {
+      const center = this.initialCenter();
+      if (this.library() && center)
+        this.map?.setView([center[0], center[1]], 11, { animate: false });
+    });
     effect(() => this.draw(this.library(), this.pins(), this.selectedId(), this.zoomLevel()));
     effect(() => {
       const region = this.focusRegion();

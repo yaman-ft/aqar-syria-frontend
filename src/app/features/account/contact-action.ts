@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -15,7 +15,13 @@ import { AccountMarketApi } from './account-market-api';
   imports: [ReactiveFormsModule, RouterLink],
   template: `
     @if (permissions.has('contact_requests')) {
-      <button type="button" class="button" (click)="open(dialog)">
+      @if (sent()) {
+        <p role="status">{{ locale.t('contactSent') }}</p>
+        <a class="text-link" routerLink="/account/contact-requests">{{
+          locale.t('contactRequests')
+        }}</a>
+      }
+      <button type="button" class="button" [disabled]="sent()" (click)="open(dialog)">
         {{ locale.t('contact') }}
       </button>
       <dialog #dialog class="card contact-dialog" aria-labelledby="contact-title">
@@ -91,6 +97,11 @@ export class ContactAction {
   private readonly api = inject(AccountMarketApi);
   private readonly feedback = inject(Feedback);
   private readonly destroy = inject(DestroyRef);
+  private readonly sentRequest = signal<{ account: number; listing: number } | null>(null);
+  protected readonly sent = computed(() => {
+    const sent = this.sentRequest();
+    return !!sent && sent.account === this.auth.user()?.id && sent.listing === this.listingId();
+  });
   protected readonly pending = signal(false);
   protected readonly message = signal<Parameters<Locale['t']>[0] | null>(null);
   protected readonly checkHistory = signal(false);
@@ -106,6 +117,7 @@ export class ContactAction {
   protected send(dialog: HTMLDialogElement) {
     if (
       this.pending() ||
+      this.sent() ||
       this.checkHistory() ||
       !this.permissions.has('contact_requests') ||
       this.form.invalid
@@ -119,21 +131,23 @@ export class ContactAction {
     this.pending.set(true);
     this.message.set(null);
     const account = this.auth.user()?.id;
+    const listing = this.listingId();
     this.api
-      .contact(this.listingId(), message)
+      .contact(listing, message)
       .pipe(
         takeUntilDestroyed(this.destroy),
         finalize(() => this.pending.set(false)),
       )
       .subscribe({
         next: () => {
-          if (account !== this.auth.user()?.id) return;
+          if (account !== this.auth.user()?.id || listing !== this.listingId()) return;
+          if (account !== undefined) this.sentRequest.set({ account, listing });
           dialog.close();
           this.form.reset();
           this.feedback.show('contactSent', 'success');
         },
         error: (error) => {
-          if (account !== this.auth.user()?.id) return;
+          if (account !== this.auth.user()?.id || listing !== this.listingId()) return;
           const issue = apiError(error);
           this.message.set(issue === 'conflict' ? 'contactDuplicate' : issue);
           if (

@@ -61,13 +61,21 @@ describe('Marketplace signup', () => {
     });
   }
 
-  it('requires a role and renders both languages', async () => {
+  it('requires a supported role and renders three cards in both languages', async () => {
+    const cards = host.querySelectorAll<HTMLInputElement>('.role-card input[type="radio"]');
+    expect(cards).toHaveLength(3);
+    expect(cards[2].disabled).toBe(true);
+    cards[2].click();
+    expect(cards[2].checked).toBe(false);
+    expect(host.textContent).toContain('مكتب عقاري / شركة عقارية');
     submit();
     await fixture.whenStable();
     expect(host.textContent).toContain('يرجى اختيار نوع الحساب');
     TestBed.inject(Locale).setLanguage('en');
     await fixture.whenStable();
-    expect(host.textContent).toContain('I own a property');
+    expect(host.textContent).toContain('Property Seeker');
+    expect(host.textContent).toContain('Property Owner');
+    expect(host.textContent).toContain('Real Estate Office / Company');
     expect(host.textContent).toContain('Choose an account type');
     TestBed.inject(Locale).setLanguage('ar');
     http.expectNone(csrf);
@@ -107,7 +115,7 @@ describe('Marketplace signup', () => {
           id: 1,
           status: 'active',
           email_verified_at: null,
-          authorization_roles: ['property_owner'],
+          authorization_roles: [role === 'owner' ? 'property_owner' : 'property_seeker'],
         },
       });
       await fixture.whenStable();

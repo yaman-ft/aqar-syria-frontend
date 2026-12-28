@@ -25,6 +25,9 @@
   }
 </header>
 <app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
+@if (property(); as associatedProperty) {
+  <app-public-location-preview [property]="associatedProperty" [showEdit]="true" />
+}
 @if (listing(); as record) {
   @if (historyMode) {
     <div class="owner-stack">

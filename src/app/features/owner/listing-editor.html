@@ -31,9 +31,15 @@
         >
           {{ tr('عقارات تالية', 'Next properties') }}
         </button>
-        <a class="text-link" routerLink="/account/owner/properties/new">{{
-          tr('إضافة عقار', 'Add property')
-        }}</a>
+        <a
+          class="text-link"
+          [routerLink]="
+            organizationMode
+              ? '/account/organization/properties/new'
+              : '/account/owner/properties/new'
+          "
+          >{{ tr('إضافة عقار', 'Add property') }}</a
+        >
       </div>
     }
     <label

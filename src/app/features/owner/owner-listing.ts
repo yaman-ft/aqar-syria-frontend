@@ -1,3 +1,4 @@
+import { PublicLocationPreview } from './public-location-preview';
 import { OwnerRequestState } from './owner-request-state';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
@@ -17,7 +18,7 @@ import { ownerLabel } from './owner-labels';
 import { OwnerPage } from './owner-page';
 
 @Component({
-  imports: [OwnerRequestState, DatePipe, RouterLink],
+  imports: [OwnerRequestState, DatePipe, RouterLink, PublicLocationPreview],
   styleUrl: './owner.css',
   templateUrl: './owner-listing.html',
 })

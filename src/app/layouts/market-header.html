@@ -126,7 +126,7 @@
           <p>
             <strong dir="auto">{{ user.first_name }} {{ user.last_name }}</strong>
           </p>
-          <p class="muted">{{ locale.t(workspaceLabel()) }}</p>
+          <!-- <p class="muted">{{ locale.t(workspaceLabel()) }}</p> -->
           <a [routerLink]="permissions.landing()" (click)="accountMenu.hidePopover()">{{
             locale.t('myWorkspace')
           }}</a>

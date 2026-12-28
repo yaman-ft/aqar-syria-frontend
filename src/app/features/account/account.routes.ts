@@ -1,5 +1,11 @@
 import { Routes } from '@angular/router';
-import { accountLanding, workspaceGuard } from '../../core/auth/auth.guard';
+import {
+  accountLanding,
+  authGuard,
+  organizationContextGuard,
+  organizationManagerGuard,
+  workspaceGuard,
+} from '../../core/auth/auth.guard';
 
 export const accountRoutes: Routes = [
   {
@@ -32,11 +38,87 @@ export const accountRoutes: Routes = [
     loadChildren: () => import('../owner/owner.routes').then((m) => m.ownerRoutes),
   },
   {
+    path: 'organizations',
+    canActivate: [authGuard, workspaceGuard()],
+    loadComponent: () =>
+      import('../organizations/organization-applications').then((m) => m.OrganizationApplications),
+  },
+  {
+    path: 'organizations/apply',
+    canActivate: [workspaceGuard()],
+    canDeactivate: [
+      (page: import('../organizations/organization-applications').OrganizationApplications) =>
+        page.mayLeave(),
+    ],
+    data: { apply: true },
+    loadComponent: () =>
+      import('../organizations/organization-applications').then((m) => m.OrganizationApplications),
+  },
+  {
     path: 'organization',
     canActivate: [workspaceGuard('organization_workspace')],
     loadComponent: () =>
       import('../dashboard/dashboard.component').then((m) => m.DashboardComponent),
   },
+  {
+    path: 'organization/profile',
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    canDeactivate: [
+      (page: import('../organizations/organization-profile').OrganizationProfile) =>
+        page.mayLeave(),
+    ],
+    loadComponent: () =>
+      import('../organizations/organization-profile').then((m) => m.OrganizationProfile),
+  },
+  {
+    path: 'organization/verification',
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    loadComponent: () =>
+      import('../organizations/organization-verification').then((m) => m.OrganizationVerification),
+  },
+  {
+    path: 'organization/contact-requests',
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    data: { organization: true, collection: 'contacts' },
+    loadComponent: () => import('../owner/owner-collection').then((m) => m.OwnerCollection),
+  },
+  {
+    path: 'organization/contact-requests/:id',
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    data: { organization: true },
+    loadComponent: () => import('../owner/owner-contact').then((m) => m.OwnerContact),
+  },
+  {
+    path: 'organization/properties/new',
+    canActivate: [workspaceGuard('organization_workspace'), organizationManagerGuard],
+    canDeactivate: [(page: import('../owner/property-editor').PropertyEditor) => page.mayLeave()],
+    data: { organization: true },
+    loadComponent: () => import('../owner/property-editor').then((m) => m.PropertyEditor),
+  },
+  {
+    path: 'organization/listings/new',
+    canActivate: [workspaceGuard('organization_workspace'), organizationManagerGuard],
+    canDeactivate: [(page: import('../owner/listing-editor').ListingEditor) => page.mayLeave()],
+    data: { organization: true },
+    loadComponent: () => import('../owner/listing-editor').then((m) => m.ListingEditor),
+  },
+  ...(['properties', 'listings'] as const).map((resource) => ({
+    path: 'organization/' + resource,
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    data: { resource },
+    loadComponent: () =>
+      import('../organizations/organization-resources').then((m) => m.OrganizationResources),
+  })),
+  ...(['members', 'invitations'] as const).map((section) => ({
+    path: 'organization/' + section,
+    canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
+    canDeactivate: [
+      (page: import('../organizations/organization-team').OrganizationTeam) => page.mayLeave(),
+    ],
+    data: { invitations: section === 'invitations' },
+    loadComponent: () =>
+      import('../organizations/organization-team').then((m) => m.OrganizationTeam),
+  })),
   {
     path: 'favorites',
     canActivate: [workspaceGuard('listing_favorites')],

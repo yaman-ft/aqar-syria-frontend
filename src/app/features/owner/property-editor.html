@@ -123,6 +123,17 @@
             <option value="approximate">{{ tr('موقع تقريبي', 'Approximate location') }}</option>
           </select>
         </label>
+        <p>
+          {{
+            tr(
+              'يأتي الموقع العام التقريبي من مركز معتمد للمنطقة، ويُعرض بعد حفظ العقار.',
+              'The approximate public position comes from a reviewed area center and is available after saving.'
+            )
+          }}
+        </p>
+        @if (savedPublicPreview(); as savedProperty) {
+          <app-public-location-preview [property]="savedProperty" />
+        }
       }
       @case (2) {
         <div class="owner-grid">

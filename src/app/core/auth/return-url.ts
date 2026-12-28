@@ -12,10 +12,12 @@ export function authorizedReturn(
   has: (capability: MarketplaceCapability) => boolean,
 ): string | null {
   if (!url || url.length > 1500 || /[\\\u0000-\u0020\u007f]/.test(url)) return null;
+  if (url === '/organization-invitations/respond') return url;
   const [path] = url.split(/[?#]/, 1);
   if (/^\/(?:listings(?:\/[a-z0-9-]{1,160})?|map|home|about-us)?$/.test(path)) return url;
   if (/^\/account\/(?:profile|security|notifications)$/.test(path)) return url;
   if (has('owner_workspace') && ownerPaths.some((pattern) => pattern.test(path))) return url;
+  if (/^\/account\/organizations(?:\/apply)?$/.test(path)) return url;
   if (path === '/account/organization' && has('organization_workspace')) return url;
   if (path === '/account/favorites' && has('listing_favorites')) return url;
   if (/^\/account\/contact-requests(?:\/[1-9]\d{0,15})?$/.test(path) && has('contact_requests'))

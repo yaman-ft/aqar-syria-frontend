@@ -1,8 +1,9 @@
 import { Component, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, map, of } from 'rxjs';
 import { Listing, ListingInput, PropertySummary, Reference } from './owner-api';
+import { OrganizationApi } from '../organizations/organization-api';
 import { OwnerEditor } from './owner-editor';
 import { OwnerRequestState } from './owner-request-state';
 
@@ -14,6 +15,11 @@ import { OwnerRequestState } from './owner-request-state';
 export class ListingEditor extends OwnerEditor {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
+  private readonly organizations = inject(OrganizationApi);
+  protected readonly organizationMode = this.route.snapshot.data['organization'] === true;
+  private readonly organization = this.organizationMode
+    ? this.auth.context()?.organization.id
+    : undefined;
   protected readonly id = this.route.snapshot.paramMap.has('id')
     ? Number(this.route.snapshot.paramMap.get('id'))
     : null;
@@ -45,7 +51,10 @@ export class ListingEditor extends OwnerEditor {
         forkJoin({
           currencies: this.api.references('currencies'),
           listing: this.id !== null ? this.api.listing(this.id) : of(null),
-          property: !this.id && requestedProperty ? this.api.property(requestedProperty) : of(null),
+          property:
+            !this.organizationMode && !this.id && requestedProperty
+              ? this.api.property(requestedProperty)
+              : of(null),
         }),
       (result) => {
         this.currencies.set(result.currencies);
@@ -72,7 +81,27 @@ export class ListingEditor extends OwnerEditor {
     );
     if (this.id === null)
       this.watch(
-        () => this.api.properties(this.page()),
+        () =>
+          this.organizationMode
+            ? this.organization && this.auth.context()?.organization.id === this.organization
+              ? this.organizations.properties(this.organization, this.page()).pipe(
+                  map((result) => ({
+                    data: result.data
+                      .filter((row) => row.organization_id === this.organization)
+                      .map((row) => ({
+                        id: row.id,
+                        total_area: row.total_area,
+                        location: null,
+                        property_type_id: null,
+                        availability_status: null,
+                        cover_id: null,
+                        verification_status: null,
+                      })),
+                    next_page_url: result.links.next,
+                  })),
+                )
+              : of({ data: [], next_page_url: null })
+            : this.api.properties(this.page()),
         (result) => {
           const current = this.properties().filter(
             (property) => property.id === this.form.controls.property_id.value,
@@ -89,6 +118,13 @@ export class ListingEditor extends OwnerEditor {
 
   protected save() {
     const { currency_id, property_id, rental_period, ...rest } = this.form.getRawValue();
+    if (
+      this.organizationMode &&
+      (!this.organization ||
+        this.organization !== this.auth.context()?.organization.id ||
+        !this.properties().some((property) => property.id === property_id))
+    )
+      return;
     if (this.form.invalid || !currency_id || (!this.id && !property_id)) {
       this.error.set('invalid');
       this.form.markAllAsTouched();
@@ -103,7 +139,11 @@ export class ListingEditor extends OwnerEditor {
       this.api.saveListing(this.id ? input : { ...input, property_id }, this.id ?? undefined),
       (listing) => {
         this.form.markAsPristine();
-        void this.router.navigate(['/account/owner/listings', listing.id]);
+        void this.router.navigate(
+          this.organizationMode
+            ? ['/account/organization/listings']
+            : ['/account/owner/listings', listing.id],
+        );
       },
     );
   }

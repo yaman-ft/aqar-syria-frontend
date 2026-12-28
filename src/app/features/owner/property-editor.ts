@@ -1,7 +1,7 @@
 import { KeyValuePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { containsPoint, RegionBoundary } from './location-boundary';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import {
   FormControl,
   FormRecord,
@@ -22,6 +22,7 @@ import {
   Reference,
 } from './owner-api';
 import { MapCanvas, MapPin } from '../public/map/map-canvas';
+import { PublicLocationPreview } from './public-location-preview';
 import { OwnerEditor } from './owner-editor';
 import { ownerLabel } from './owner-labels';
 
@@ -44,13 +45,17 @@ export function attributeValidator(definition: Attribute): ValidatorFn {
 }
 
 @Component({
-  imports: [ReactiveFormsModule, KeyValuePipe, MapCanvas],
+  imports: [ReactiveFormsModule, KeyValuePipe, MapCanvas, PublicLocationPreview],
   styleUrl: './owner.css',
   templateUrl: './property-editor.html',
 })
 export class PropertyEditor extends OwnerEditor {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
+  private readonly organizationMode = this.route.snapshot.data['organization'] === true;
+  private readonly organization = this.organizationMode
+    ? this.auth.context()?.organization.id
+    : undefined;
   protected readonly id = this.route.snapshot.paramMap.get('id');
   protected readonly property = signal<Property | null>(null);
   protected readonly types = signal<Reference[]>([]);
@@ -83,6 +88,18 @@ export class PropertyEditor extends OwnerEditor {
     amenity_ids: this.fb.control<number[]>([]),
   });
   private readonly coordinateEdits = toSignal(this.form.valueChanges);
+  protected readonly savedPublicPreview = computed(() => {
+    this.coordinateEdits();
+    const property = this.property();
+    const raw = this.form.getRawValue();
+    return property &&
+      property.location_id === raw.location_id &&
+      property.location_visibility === raw.location_visibility &&
+      property.private_latitude === (raw.private_latitude || null) &&
+      property.private_longitude === (raw.private_longitude || null)
+      ? property
+      : null;
+  });
   protected outsideBoundary() {
     this.coordinateEdits();
     const geometry = this.boundary();
@@ -107,7 +124,25 @@ export class PropertyEditor extends OwnerEditor {
   }
   protected readonly attributes = new FormRecord<FormControl<AttributeValue>>({});
   protected readonly showMap = signal(false);
-  protected readonly privatePin = signal<MapPin[]>([]);
+  protected readonly privatePin = computed<MapPin[]>(() => {
+    this.coordinateEdits();
+    const { private_latitude, private_longitude } = this.form.getRawValue();
+    if (
+      !private_latitude ||
+      !private_longitude ||
+      this.form.controls.private_latitude.invalid ||
+      this.form.controls.private_longitude.invalid
+    )
+      return [];
+    return [
+      {
+        id: 1,
+        latitude: Number(private_latitude),
+        longitude: Number(private_longitude),
+        label: this.tr('موقع خاص', 'Private location'),
+      },
+    ];
+  });
   private readonly polygon = signal<{ id: string; boundary: RegionBoundary | null } | null>(null);
   protected boundary() {
     const data = this.polygon();
@@ -129,7 +164,9 @@ export class PropertyEditor extends OwnerEditor {
     this.watch(
       () => {
         const id = this.locationParent();
-        return id
+        return id &&
+          (!this.organizationMode ||
+            this.auth.user()?.marketplace_capabilities?.includes('owner_workspace'))
           ? this.api.boundary(id).pipe(
               map((boundary) => ({ id, boundary })),
               catchError(() => of(null)),
@@ -233,14 +270,6 @@ export class PropertyEditor extends OwnerEditor {
     this.form.controls.private_latitude.setValue(point.latitude.toFixed(6));
     this.form.controls.private_longitude.setValue(point.longitude.toFixed(6));
     this.form.markAsDirty();
-    this.privatePin.set([
-      {
-        id: 1,
-        latitude: point.latitude,
-        longitude: point.longitude,
-        label: this.tr('موقع خاص', 'Private location'),
-      },
-    ]);
   }
 
   protected resetLocation() {
@@ -272,7 +301,12 @@ export class PropertyEditor extends OwnerEditor {
     this.form.markAllAsTouched();
     this.attributes.markAllAsTouched();
     const raw = this.form.getRawValue();
-    if (this.loading()) return;
+    if (
+      this.loading() ||
+      (this.organizationMode && this.organization !== this.auth.context()?.organization.id)
+    )
+      return;
+    if (this.organizationMode && !this.organization) return;
     if (this.outsideBoundary()) {
       this.step.set(1);
       this.error.set('invalid');
@@ -326,15 +360,25 @@ export class PropertyEditor extends OwnerEditor {
           : [{ attribute_id: Number(key), value }],
       );
     }
-    this.mutate(this.api.saveProperty(body, this.id ?? undefined), (result) => {
-      this.form.markAsPristine();
-      this.attributes.markAsPristine();
-      void this.router.navigate([
-        '/account/owner/properties',
-        result.id,
-        ...(existing ? [] : ['media']),
-      ]);
-    });
+    this.mutate(
+      this.api.saveProperty(
+        this.organization ? { ...body, organization_id: this.organization } : body,
+        this.id ?? undefined,
+      ),
+      (result) => {
+        this.form.markAsPristine();
+        this.attributes.markAsPristine();
+        if (this.organization) {
+          void this.router.navigate(['/account/organization/properties']);
+          return;
+        }
+        void this.router.navigate([
+          '/account/owner/properties',
+          result.id,
+          ...(existing ? [] : ['media']),
+        ]);
+      },
+    );
   }
 
   private restore(property: Property) {

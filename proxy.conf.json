@@ -20,6 +20,8 @@
   "/api/v1/reset-password": { "target": "http://localhost:8000" },
   "/api/v1/me/organization-context": { "target": "http://localhost:8000" },
   "/api/v1/organizations": { "target": "http://localhost:8000" },
-  "/api/v1/organizations/*/switch": { "target": "http://localhost:8000" },
+  "/api/v1/organizations/**": { "target": "http://localhost:8000" },
+  "/api/v1/organization-applications": { "target": "http://localhost:8000" },
+  "/api/v1/invitations/**": { "target": "http://localhost:8000" },
   "/sanctum/csrf-cookie": { "target": "http://localhost:8000" }
 }

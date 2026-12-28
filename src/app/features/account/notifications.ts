@@ -85,7 +85,7 @@ const transitions: ReadonlyMap<string, Message> = new Map([
                   <p>{{ message }}</p>
                 }
                 @if (
-                  ownerDestination(item.type, item.transition, item.personal_contact_request_id);
+                  destinationFor(item.type, item.transition, item.personal_contact_request_id);
                   as destination
                 ) {
                   <a class="text-link block" [routerLink]="destination.route">{{
@@ -155,6 +155,8 @@ export class Notifications {
     user: this.auth.marketplaceEligible() ? this.auth.user()?.id : null,
     page: this.page(),
     version: this.version(),
+    unread: this.count.unread(),
+    organization: this.auth.context()?.organization.id,
   }));
   protected readonly state = toSignal(
     toObservable(this.query).pipe(
@@ -162,11 +164,13 @@ export class Notifications {
     ),
   );
 
-  protected ownerDestination(
+  protected destinationFor(
     type: string,
     transition: string | null,
     contactId?: number | null,
   ): { route: string; label: Message } | null {
+    if (type === 'organization_application')
+      return { route: '/account/organizations', label: 'organizationApplications' };
     if (!this.permissions.has('owner_workspace')) return null;
     switch (type) {
       case 'listing':
@@ -181,7 +185,7 @@ export class Notifications {
                 route: '/account/owner/contact-requests/' + contactId,
                 label: 'openContactNotification',
               }
-            : { route: '/account/owner/contact-requests', label: 'ownerContacts' }
+            : null
           : null;
       default:
         return null;

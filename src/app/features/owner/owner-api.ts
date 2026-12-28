@@ -120,6 +120,7 @@ export interface Contact {
   status: ContactStatus;
   message: string;
   contact_method: 'email';
+  organization_id?: number | null;
   shared_contact?: string;
   created_at: string;
   notes?: { id: number; body: string; created_at: string }[];
@@ -221,7 +222,7 @@ export class OwnerApi {
   property(id: string) {
     return this.data<Property>(personal + '/properties/' + encodeURIComponent(id));
   }
-  saveProperty(body: Partial<PropertyInput>, id?: string) {
+  saveProperty(body: Partial<PropertyInput> & { organization_id?: number }, id?: string) {
     return this.data<Property>(
       id ? properties + '/' + encodeURIComponent(id) : properties,
       id ? 'PATCH' : 'POST',
@@ -276,11 +277,15 @@ export class OwnerApi {
     );
   }
 
-  contacts(page: number, status: string) {
-    return this.page<Contact>(personal + '/contact-requests', status ? { page, status } : { page });
+  contacts(page: number, status: string, organization?: number) {
+    return this.page<Contact>((organization ? advertiser : personal) + '/contact-requests', {
+      page,
+      ...(status ? { status } : {}),
+      ...(organization ? { organization_id: organization } : {}),
+    });
   }
-  contact(id: number) {
-    return this.data<Contact>(personal + '/contact-requests/' + id);
+  contact(id: number, organization?: number) {
+    return this.data<Contact>((organization ? advertiser : personal) + '/contact-requests/' + id);
   }
   contactStatus(id: number, status: Exclude<ContactStatus, 'new'>) {
     return this.data<Contact>(advertiser + '/contact-requests/' + id + '/status', 'PATCH', {

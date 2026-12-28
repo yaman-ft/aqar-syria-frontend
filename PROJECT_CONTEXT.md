@@ -1,5 +1,9 @@
 # Marketplace project context
 
+The [Phase 17.1 frontend checkpoint](docs/phase-17-1-frontend.md) tracks the company registration contract blocker, personal owner navigation correction and existing application lifecycle. See [account registration and onboarding](docs/account-registration-and-onboarding.md) for verified payloads and routes.
+
+The [Phase 17 frontend checkpoint](docs/phase-17-frontend.md) tracks verified backend contracts, map and contact regressions, and the organization workspace.
+
 The [Phase 16.1 stabilization checkpoint](docs/phase-16-1-progress.md) covers authentication, notifications, geographic validation, media and marketplace acceptance. The [Phase 16 checkpoint](docs/phase-16-progress.md) covers the personal owner workspace and its read API. See [owner workspace](docs/owner-workspace.md) for routes and authorization.
 
 The [Phase 15 checkpoint](docs/phase-15-progress.md) covers the seeker workspace, preference lifecycle, recommendation contract and browser evidence.

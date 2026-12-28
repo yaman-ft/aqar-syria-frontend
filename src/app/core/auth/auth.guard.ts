@@ -65,6 +65,29 @@ export const guestGuard: CanActivateFn = () => {
 export const accountLanding: CanActivateFn = () =>
   inject(Router).parseUrl(inject(AuthPermissions).landing());
 
+export const organizationContextGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth
+    .refreshContext()
+    .pipe(map((context) => (context ? true : router.parseUrl('/account/organization'))));
+};
+
+export const organizationManagerGuard: CanActivateFn = () => {
+  const permissions = inject(AuthPermissions);
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.refreshContext().pipe(
+    map((context) => {
+      if (!context) return router.parseUrl('/account/organization');
+      return permissions.hasOrganizationRole('company_admin') ||
+        permissions.hasOrganizationRole('developer')
+        ? true
+        : router.parseUrl('/forbidden');
+    }),
+  );
+};
+
 export const workspaceGuard =
   (capability?: MarketplaceCapability): CanActivateFn =>
   () => {

@@ -5,6 +5,32 @@
       {{ locale.current() === 'ar' ? context.organization.name_ar : context.organization.name_en }}
     </h2>
     <p class="muted">{{ membershipRole() }}</p>
+    <a class="button secondary mt-4" routerLink="properties">{{
+      locale.t('organizationProperties')
+    }}</a>
+    <a class="button secondary mt-4" routerLink="listings">{{ locale.t('listings') }}</a>
+    <a class="button secondary mt-4" routerLink="profile">{{ locale.t('organizationProfile') }}</a>
+    <a class="button secondary mt-4" routerLink="contact-requests">{{
+      locale.t('contactRequests')
+    }}</a>
+    @if (
+      permissions.hasOrganizationRole('company_admin') ||
+      permissions.hasOrganizationRole('developer')
+    ) {
+      <a class="button secondary mt-4" routerLink="verification">{{
+        locale.t('organizationVerification')
+      }}</a>
+    }
+    @if (permissions.hasOrganizationRole('company_admin')) {
+      <nav class="mt-4 flex flex-wrap gap-3" [attr.aria-label]="locale.t('organizationWorkspace')">
+        <a class="button secondary" routerLink="members">{{
+          locale.current() === 'ar' ? 'الموظفون' : 'Members'
+        }}</a>
+        <a class="button secondary" routerLink="invitations">{{
+          locale.current() === 'ar' ? 'الدعوات' : 'Invitations'
+        }}</a>
+      </nav>
+    }
   </section>
 }
 @if (

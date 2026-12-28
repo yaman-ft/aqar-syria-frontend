@@ -69,6 +69,7 @@ const links = [
     icon: 'pi-building',
     capability: 'organization_workspace',
   },
+  { route: 'organizations', label: 'organizationApplications', icon: 'pi-building' },
   { route: 'profile', label: 'profile', icon: 'pi-user' },
   {
     route: 'seeker/favorites',
@@ -118,7 +119,7 @@ const links = [
           <nav class="desktop-menu" [attr.aria-label]="locale.t('accountMenu')">
             @for (link of navigation(); track link.route) {
               <a
-                [routerLink]="['/account', link.route]"
+                [routerLink]="'/account/' + link.route"
                 routerLinkActive="current"
                 [routerLinkActiveOptions]="{
                   exact:
@@ -150,7 +151,7 @@ const links = [
             <nav [attr.aria-label]="locale.t('accountMenu')">
               @for (link of navigation(); track link.route) {
                 <a
-                  [routerLink]="['/account', link.route]"
+                  [routerLink]="'/account/' + link.route"
                   routerLinkActive="current"
                   [routerLinkActiveOptions]="{
                     exact:
@@ -196,8 +197,14 @@ export class WorkspaceLayout {
   private readonly destroy = inject(DestroyRef);
   private readonly feedback = inject(Feedback);
   private readonly seo = inject(Seo);
+  private readonly inOwnerWorkspace = computed(() => {
+    this.router.lastSuccessfulNavigation();
+    const path = this.router.parseUrl(this.router.url).root.children['primary']?.segments;
+    return path?.[0]?.path === 'account' && path[1]?.path === 'owner';
+  });
   protected readonly navigation = computed(() =>
     links
+      .filter((link) => link.route !== 'organizations' || !this.inOwnerWorkspace())
       .filter(
         (link) =>
           'unverified' in link ||

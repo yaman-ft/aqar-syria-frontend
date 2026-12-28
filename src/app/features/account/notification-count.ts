@@ -5,7 +5,6 @@ import { NavigationEnd, Router } from '@angular/router';
 import {
   catchError,
   distinctUntilChanged,
-  exhaustMap,
   filter,
   fromEvent,
   map,
@@ -28,7 +27,9 @@ export class NotificationCount {
   private readonly revisions = toObservable(this.revision);
   private readonly document = inject(DOCUMENT);
   private readonly account = computed(() =>
-    this.auth.marketplaceEligible() && !this.auth.pending() ? (this.auth.user()?.id ?? null) : null,
+    this.auth.marketplaceEligible() && !this.auth.pending()
+      ? `${this.auth.user()?.id ?? ''}:${this.auth.context()?.organization.id ?? ''}`
+      : null,
   );
   private readonly response = toSignal(
     toObservable(this.account).pipe(
@@ -48,7 +49,7 @@ export class NotificationCount {
         ).pipe(
           withLatestFrom(visible),
           filter(([, isVisible]) => isVisible),
-          exhaustMap(() =>
+          switchMap(() =>
             this.api.unreadNotifications().pipe(
               map((count) => ({ account, count })),
               catchError(() => of(null)),

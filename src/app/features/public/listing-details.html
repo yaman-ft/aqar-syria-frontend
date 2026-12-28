@@ -86,10 +86,12 @@
           <section class="card mt-5">
             <h2>{{ locale.t('approx') }}</h2>
             <p class="muted my-2">{{ locale.t('approxText') }}</p>
-            @defer (on viewport) {
+            @defer (on idle) {
               <app-map-canvas [pins]="detailPins()" [initialCenter]="center" />
             } @placeholder {
               <p role="status">{{ locale.t('loading') }}</p>
+            } @error {
+              <p role="alert">{{ locale.t('unavailable') }}</p>
             }
             @if (item.location_id) {
               <a

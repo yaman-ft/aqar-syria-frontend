@@ -40,6 +40,7 @@ interface Row {
 export class OwnerCollection extends OwnerPage {
   protected readonly kind: 'properties' | 'listings' | 'renewals' | 'contacts' =
     this.route.snapshot.data['collection'];
+  protected readonly organizationMode = this.route.snapshot.data['organization'] === true;
   protected readonly verificationMode = this.route.snapshot.data['verification'] === true;
   protected readonly title = {
     properties: { ar: 'عقاراتي', en: 'My properties' },
@@ -146,7 +147,16 @@ export class OwnerCollection extends OwnerPage {
           })),
         );
       case 'contacts':
-        return this.api.contacts(page, status).pipe(
+        if (this.organizationMode) {
+          this.rows.set([]);
+          this.next.set(false);
+          this.error.set(null);
+        }
+        const organization = this.organizationMode
+          ? this.auth.context()?.organization.id
+          : undefined;
+        if (this.organizationMode && !organization) return of({ rows: [], next: false });
+        return this.api.contacts(page, status, organization).pipe(
           map((response) => ({
             rows: response.data.map((record) => this.contactRow(record, language)),
             next: !!response.links.next,
