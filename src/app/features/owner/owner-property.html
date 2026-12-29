@@ -24,6 +24,9 @@
 </header>
 <app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
 @if (property(); as current) {
+  @if (mode !== 'verification') {
+    <app-public-location-preview [property]="current" [showEdit]="true" />
+  }
   @switch (mode) {
     @case ('media') {
       <section class="owner-stack">

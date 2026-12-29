@@ -65,6 +65,22 @@ export const guestGuard: CanActivateFn = () => {
 export const accountLanding: CanActivateFn = () =>
   inject(Router).parseUrl(inject(AuthPermissions).landing());
 
+export const companyOnboardingGuard: CanActivateFn = () => {
+  const permissions = inject(AuthPermissions);
+  const router = inject(Router);
+  return permissions.canApplyAsCompany() || router.parseUrl(permissions.landing());
+};
+
+export const existingApplicationGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const permissions = inject(AuthPermissions);
+  const router = inject(Router);
+  if (auth.user()?.registration_intent !== 'company') return true;
+  return router.parseUrl(
+    permissions.canApplyAsCompany() ? '/account/company-onboarding' : permissions.landing(),
+  );
+};
+
 export const organizationContextGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);

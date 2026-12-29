@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
 import {
   accountLanding,
+  companyOnboardingGuard,
+  existingApplicationGuard,
   authGuard,
   organizationContextGuard,
   organizationManagerGuard,
@@ -44,8 +46,19 @@ export const accountRoutes: Routes = [
       import('../organizations/organization-applications').then((m) => m.OrganizationApplications),
   },
   {
+    path: 'company-onboarding',
+    canActivate: [workspaceGuard(), companyOnboardingGuard],
+    canDeactivate: [
+      (page: import('../organizations/organization-applications').OrganizationApplications) =>
+        page.mayLeave(),
+    ],
+    data: { apply: true, company: true },
+    loadComponent: () =>
+      import('../organizations/organization-applications').then((m) => m.OrganizationApplications),
+  },
+  {
     path: 'organizations/apply',
-    canActivate: [workspaceGuard()],
+    canActivate: [workspaceGuard(), existingApplicationGuard],
     canDeactivate: [
       (page: import('../organizations/organization-applications').OrganizationApplications) =>
         page.mayLeave(),
@@ -87,6 +100,13 @@ export const accountRoutes: Routes = [
     canActivate: [workspaceGuard('organization_workspace'), organizationContextGuard],
     data: { organization: true },
     loadComponent: () => import('../owner/owner-contact').then((m) => m.OwnerContact),
+  },
+  {
+    path: 'organization/properties/:id/edit',
+    canActivate: [workspaceGuard('organization_workspace'), organizationManagerGuard],
+    canDeactivate: [(page: import('../owner/property-editor').PropertyEditor) => page.mayLeave()],
+    data: { organization: true },
+    loadComponent: () => import('../owner/property-editor').then((m) => m.PropertyEditor),
   },
   {
     path: 'organization/properties/new',

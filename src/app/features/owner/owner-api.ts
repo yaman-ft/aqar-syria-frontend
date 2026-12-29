@@ -50,11 +50,26 @@ export interface PropertyInput {
   attributes?: { attribute_id: number; value: AttributeValue }[];
   amenity_ids?: number[];
 }
-export interface Property extends PropertyInput {
+export type PublicLocationStatus =
+  | 'private'
+  | 'resolved'
+  | 'invalid_location_reference'
+  | 'unsupported_location'
+  | 'unconfirmed_or_inactive_location'
+  | 'missing_trusted_center'
+  | 'private_coordinate_collision';
+
+export interface ManagedProperty extends PropertyInput {
+  public_location_status?: PublicLocationStatus;
   id: string;
   organization_id: number | null;
   attributes: NonNullable<PropertyInput['attributes']>;
   amenity_ids: number[];
+  public_latitude?: string;
+  public_longitude?: string;
+}
+
+export interface Property extends ManagedProperty {
   location_trail: Location[];
   media_limits: {
     max_images: number;
@@ -63,8 +78,6 @@ export interface Property extends PropertyInput {
     max_request_bytes?: number;
     processing_available?: boolean;
   };
-  public_latitude?: string;
-  public_longitude?: string;
 }
 
 export interface PropertySummary {
@@ -222,8 +235,11 @@ export class OwnerApi {
   property(id: string) {
     return this.data<Property>(personal + '/properties/' + encodeURIComponent(id));
   }
+  managedProperty(id: string) {
+    return this.data<ManagedProperty>(properties + '/' + encodeURIComponent(id));
+  }
   saveProperty(body: Partial<PropertyInput> & { organization_id?: number }, id?: string) {
-    return this.data<Property>(
+    return this.data<ManagedProperty>(
       id ? properties + '/' + encodeURIComponent(id) : properties,
       id ? 'PATCH' : 'POST',
       body,

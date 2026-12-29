@@ -3,6 +3,26 @@ export interface Envelope<T> {
 }
 
 export interface User {
+  registration_intent?: 'seeker' | 'owner' | 'company' | null;
+  available_workspaces?: readonly (
+    'seeker_workspace' | 'owner_workspace' | 'organization_workspace' | 'company_onboarding'
+  )[];
+  organization_application?: {
+    id: number;
+    status: 'pending' | 'rejected' | 'active' | 'suspended';
+    rejection_reason: string | null;
+  } | null;
+  organization_memberships?: readonly {
+    id: number;
+    organization_id: number;
+    roles: readonly OrganizationRole[];
+  }[];
+  account_capabilities?: {
+    manage_profile: boolean;
+    submit_organization_application: boolean;
+    view_organization_applications: boolean;
+    manage_notifications: boolean;
+  };
   id: number;
   first_name: string | null;
   last_name: string | null;

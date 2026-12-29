@@ -46,10 +46,10 @@ describe('Marketplace signup', () => {
     }
   }
 
-  async function details(role: 'seeker' | 'owner') {
+  async function details(role: 'seeker' | 'owner' | 'company') {
     host
       .querySelectorAll<HTMLInputElement>('input[type="radio"]')
-      [role === 'seeker' ? 0 : 1].click();
+      [role === 'seeker' ? 0 : role === 'owner' ? 1 : 2].click();
     submit();
     await fixture.whenStable();
     fill({
@@ -64,9 +64,7 @@ describe('Marketplace signup', () => {
   it('requires a supported role and renders three cards in both languages', async () => {
     const cards = host.querySelectorAll<HTMLInputElement>('.role-card input[type="radio"]');
     expect(cards).toHaveLength(3);
-    expect(cards[2].disabled).toBe(true);
-    cards[2].click();
-    expect(cards[2].checked).toBe(false);
+    expect(cards[2].disabled).toBe(false);
     expect(host.textContent).toContain('مكتب عقاري / شركة عقارية');
     submit();
     await fixture.whenStable();
@@ -83,6 +81,7 @@ describe('Marketplace signup', () => {
 
   it.each([
     ['seeker', '', null],
+    ['company', '', null],
     ['owner', '+31 20 123 4567', '+31 20 123 4567'],
   ] as const)(
     'sends only the %s contract after CSRF and refreshes the new session and opens verification',
@@ -115,7 +114,9 @@ describe('Marketplace signup', () => {
           id: 1,
           status: 'active',
           email_verified_at: null,
-          authorization_roles: [role === 'owner' ? 'property_owner' : 'property_seeker'],
+          registration_intent: role,
+          authorization_roles:
+            role === 'company' ? [] : [role === 'owner' ? 'property_owner' : 'property_seeker'],
         },
       });
       await fixture.whenStable();

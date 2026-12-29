@@ -1,21 +1,17 @@
 import { Component, computed, input, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Locale } from '../../core/locale';
+import { publicCoordinate } from '../public/market.models';
 import { MapCanvas } from '../public/map/map-canvas';
-import { Property } from './owner-api';
+import { ManagedProperty } from './owner-api';
 
 export function publicCenter(
-  property: Pick<Property, 'location_visibility' | 'public_latitude' | 'public_longitude'>,
+  property: Pick<ManagedProperty, 'location_visibility' | 'public_latitude' | 'public_longitude'>,
 ): readonly [number, number] | null {
-  if (
-    property.location_visibility !== 'approximate' ||
-    !property.public_latitude?.trim() ||
-    !property.public_longitude?.trim()
-  )
-    return null;
-  const latitude = Number(property.public_latitude);
-  const longitude = Number(property.public_longitude);
-  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? [latitude, longitude] : null;
+  if (property.location_visibility !== 'approximate') return null;
+  const latitude = publicCoordinate(property.public_latitude, 90);
+  const longitude = publicCoordinate(property.public_longitude, 180);
+  return Number.isFinite(latitude) && Number.isFinite(longitude) ? [latitude, longitude] : null;
 }
 
 @Component({
@@ -25,7 +21,10 @@ export function publicCenter(
     <section class="grid gap-2 my-4">
       <h2>{{ locale.t('approx') }}</h2>
       @if (center(); as pair) {
-        <p>{{ locale.t('approxText') }}</p>
+        <p>
+          {{ locale.t('approxText') }}
+          <bdi>{{ property().public_latitude }}, {{ property().public_longitude }}</bdi>
+        </p>
         @defer (on viewport) {
           <app-map-canvas [initialCenter]="pair" [pins]="pins()" />
         } @placeholder {
@@ -39,15 +38,16 @@ export function publicCenter(
                   'لن يرى الباحثون علامة على الخريطة لأن الموقع خاص.',
                   'Seekers will see no map marker because the location is private.'
                 )
-              : tr(
-                  'لا يوجد مركز عام معتمد لهذا العقار في بيانات الموقع المحفوظة.',
-                  'The saved property has no eligible public center.'
-                )
+              : warning()
           }}
         </p>
       }
       @if (showEdit()) {
-        <a class="text-link" [routerLink]="['/account/owner/properties', property().id, 'edit']">
+        <a
+          class="text-link"
+          [routerLink]="['/account/owner/properties', property().id, 'edit']"
+          [queryParams]="{ location: true }"
+        >
           {{ tr('مراجعة موقع العقار', 'Review property location') }}
         </a>
       }
@@ -55,7 +55,7 @@ export function publicCenter(
   `,
 })
 export class PublicLocationPreview {
-  readonly property = input.required<Property>();
+  readonly property = input.required<ManagedProperty>();
   readonly showEdit = input(false);
   protected readonly locale = inject(Locale);
   protected readonly center = computed(() => publicCenter(this.property()));
@@ -65,6 +65,32 @@ export class PublicLocationPreview {
       ? [{ id: 1, latitude: center[0], longitude: center[1], label: this.locale.t('approx') }]
       : [];
   });
+  protected warning() {
+    switch (this.property().public_location_status) {
+      case 'invalid_location_reference':
+      case 'unsupported_location':
+        return this.tr(
+          'اختر مدينة أو حيًا صالحًا، أو اجعل الموقع خاصًا.',
+          'Select a valid city or district, or set visibility to Private.',
+        );
+      case 'unconfirmed_or_inactive_location':
+        return this.tr(
+          'اختر مدينة أو حيًا مؤكدًا ونشطًا، أو اجعل الموقع خاصًا.',
+          'Select a confirmed, active city or district, or set visibility to Private.',
+        );
+      case 'private_coordinate_collision':
+        return this.tr(
+          'يتطابق المركز العام مع النقطة الخاصة. صحّح المنطقة أو اجعل الموقع خاصًا.',
+          'The public center matches the private point. Correct the selected area or set visibility to Private.',
+        );
+      default:
+        return this.tr(
+          'لا يوجد مركز عام معتمد للمنطقة المحددة. راجع المدينة أو الحي، أو اجعل الموقع خاصًا.',
+          'The selected area has no trusted public center. Review the city or district, or set visibility to Private.',
+        );
+    }
+  }
+
   protected tr(ar: string, en: string) {
     return this.locale.current() === 'ar' ? ar : en;
   }

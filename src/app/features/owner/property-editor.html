@@ -1,5 +1,10 @@
 <header class="owner-heading">
   <h1>{{ id ? tr('تعديل العقار', 'Edit property') : tr('إضافة عقار', 'Add property') }}</h1>
+  @if (organizationMode) {
+    <a class="button secondary" routerLink="/account/organization/properties">{{
+      locale.t('organizationProperties')
+    }}</a>
+  }
 </header>
 @if (loading()) {
   <p role="status">{{ tr('جارٍ التحميل…', 'Loading…') }}</p>
@@ -118,19 +123,32 @@
         }
         <label
           >{{ tr('ظهور الموقع', 'Location visibility') }}
-          <select formControlName="location_visibility">
+          <select
+            formControlName="location_visibility"
+            aria-describedby="property-location-visibility"
+          >
             <option value="private">{{ tr('خاص', 'Private') }}</option>
             <option value="approximate">{{ tr('موقع تقريبي', 'Approximate location') }}</option>
           </select>
         </label>
-        <p>
-          {{
-            tr(
-              'يأتي الموقع العام التقريبي من مركز معتمد للمنطقة، ويُعرض بعد حفظ العقار.',
-              'The approximate public position comes from a reviewed area center and is available after saving.'
-            )
-          }}
-        </p>
+        <div id="property-location-visibility">
+          <p>
+            {{
+              tr(
+                'موقع خاص. تُحفظ النقطة الدقيقة بسرية ولا تظهر للباحثين.',
+                'Private location. The exact point is stored privately and hidden from seekers.'
+              )
+            }}
+          </p>
+          <p>
+            {{
+              tr(
+                'موقع عام تقريبي. يرى الباحثون مركزًا جغرافيًا معتمدًا بعد حفظ العقار.',
+                'Approximate public location. Seekers see a trusted geographic center after the property is saved.'
+              )
+            }}
+          </p>
+        </div>
         @if (savedPublicPreview(); as savedProperty) {
           <app-public-location-preview [property]="savedProperty" />
         }

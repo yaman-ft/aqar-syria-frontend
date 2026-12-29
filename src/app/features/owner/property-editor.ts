@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { KeyValuePipe } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { containsPoint, RegionBoundary } from './location-boundary';
@@ -10,13 +11,14 @@ import {
   ValidatorFn,
   Validators,
 } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import {
   Attribute,
   AttributeValue,
   availability,
   Location,
+  ManagedProperty,
   Property,
   PropertyInput,
   Reference,
@@ -45,25 +47,25 @@ export function attributeValidator(definition: Attribute): ValidatorFn {
 }
 
 @Component({
-  imports: [ReactiveFormsModule, KeyValuePipe, MapCanvas, PublicLocationPreview],
+  imports: [ReactiveFormsModule, KeyValuePipe, MapCanvas, PublicLocationPreview, RouterLink],
   styleUrl: './owner.css',
   templateUrl: './property-editor.html',
 })
 export class PropertyEditor extends OwnerEditor {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly router = inject(Router);
-  private readonly organizationMode = this.route.snapshot.data['organization'] === true;
+  protected readonly organizationMode = this.route.snapshot.data['organization'] === true;
   private readonly organization = this.organizationMode
     ? this.auth.context()?.organization.id
     : undefined;
   protected readonly id = this.route.snapshot.paramMap.get('id');
-  protected readonly property = signal<Property | null>(null);
+  protected readonly property = signal<ManagedProperty | null>(null);
   protected readonly types = signal<Reference[]>([]);
   protected readonly amenities = signal<Reference[]>([]);
   protected readonly locations = signal<Location[]>([]);
   protected readonly definitions = signal<Attribute[]>([]);
   protected readonly typeId = signal<number | null>(null);
-  protected readonly step = signal(0);
+  protected readonly step = signal(this.route.snapshot.queryParamMap.has('location') ? 1 : 0);
   protected readonly availability = availability;
   protected readonly label = ownerLabel;
   protected readonly form = this.fb.group({
@@ -181,7 +183,18 @@ export class PropertyEditor extends OwnerEditor {
           types: this.api.references('property-types'),
           amenities: this.api.references('amenities'),
           countries: this.api.references('countries'),
-          property: this.id ? this.api.property(this.id) : of(null),
+          property: this.id
+            ? (this.organizationMode
+                ? this.api.managedProperty(this.id)
+                : this.api.property(this.id)
+              ).pipe(
+                map((property) => {
+                  if (this.organizationMode && property.organization_id !== this.organization)
+                    throw new HttpErrorResponse({ status: 403 });
+                  return property;
+                }),
+              )
+            : of(null),
         }).pipe(
           switchMap((data) => {
             const syria = data.countries.find((country) => country.code === 'SY');
@@ -362,14 +375,21 @@ export class PropertyEditor extends OwnerEditor {
     }
     this.mutate(
       this.api.saveProperty(
-        this.organization ? { ...body, organization_id: this.organization } : body,
+        this.organization && !existing ? { ...body, organization_id: this.organization } : body,
         this.id ?? undefined,
       ),
       (result) => {
         this.form.markAsPristine();
         this.attributes.markAsPristine();
         if (this.organization) {
-          void this.router.navigate(['/account/organization/properties']);
+          if (existing) {
+            this.restore(result);
+            this.step.set(1);
+          } else {
+            void this.router.navigate(['/account/organization/properties', result.id, 'edit'], {
+              queryParams: { location: true },
+            });
+          }
           return;
         }
         void this.router.navigate([
@@ -381,7 +401,7 @@ export class PropertyEditor extends OwnerEditor {
     );
   }
 
-  private restore(property: Property) {
+  private restore(property: ManagedProperty | Property) {
     this.property.set(property);
     this.form.reset({
       ...property,
@@ -390,14 +410,14 @@ export class PropertyEditor extends OwnerEditor {
       private_latitude: property.private_latitude ?? '',
       private_longitude: property.private_longitude ?? '',
     });
-    const trail = property.location_trail.filter(
-      (location) => location.location_type !== 'country',
-    );
+    const trail =
+      'location_trail' in property
+        ? property.location_trail.filter((location) => location.location_type !== 'country')
+        : [];
+
     this.locationTrail.set(trail);
-    if (trail.length) {
-      this.locationOptions.set([]);
-      this.locationParent.set(property.location_id);
-    }
+    this.locationOptions.set([]);
+    this.locationParent.set(property.location_id);
     this.typeId.set(property.property_type_id);
   }
 }

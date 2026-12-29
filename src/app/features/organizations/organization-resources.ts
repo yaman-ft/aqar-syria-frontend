@@ -83,6 +83,15 @@ type Assignment = {
               <p>
                 <bdi>{{ resource.id }}</bdi> · {{ resource.area }} m²
               </p>
+              @if (canCreate()) {
+                <a
+                  class="text-link"
+                  [routerLink]="[resource.id, 'edit']"
+                  [queryParams]="{ location: true }"
+                >
+                  {{ tr('مراجعة موقع العقار', 'Review property location') }}
+                </a>
+              }
             }
             @if (
               canCreate() &&

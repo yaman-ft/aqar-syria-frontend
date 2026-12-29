@@ -1,5 +1,7 @@
 # Marketplace project context
 
+The [Phase 17.2 frontend checkpoint](docs/phase-17-2-frontend.md) tracks independent company onboarding, the managed public location diagnosis, and isolated Laravel and PostgreSQL browser verification.
+
 The [Phase 17.1 frontend checkpoint](docs/phase-17-1-frontend.md) tracks the company registration contract blocker, personal owner navigation correction and existing application lifecycle. See [account registration and onboarding](docs/account-registration-and-onboarding.md) for verified payloads and routes.
 
 The [Phase 17 frontend checkpoint](docs/phase-17-frontend.md) tracks verified backend contracts, map and contact regressions, and the organization workspace.

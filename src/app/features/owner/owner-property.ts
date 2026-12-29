@@ -1,3 +1,4 @@
+import { PublicLocationPreview } from './public-location-preview';
 import { OwnerRequestState } from './owner-request-state';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
@@ -7,7 +8,7 @@ import { ownerLabel } from './owner-labels';
 import { OwnerPage } from './owner-page';
 
 @Component({
-  imports: [OwnerRequestState, RouterLink],
+  imports: [OwnerRequestState, RouterLink, PublicLocationPreview],
   styleUrl: './owner.css',
   templateUrl: './owner-property.html',
 })

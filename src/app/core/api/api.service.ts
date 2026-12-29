@@ -21,7 +21,7 @@ export interface SignupRequest {
   phone?: string | null;
   password: string;
   password_confirmation: string;
-  account_type: 'seeker' | 'owner';
+  account_type: 'seeker' | 'owner' | 'company';
 }
 
 @Injectable({ providedIn: 'root' })

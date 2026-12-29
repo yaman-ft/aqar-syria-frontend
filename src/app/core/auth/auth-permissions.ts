@@ -11,9 +11,13 @@ export class AuthPermissions {
   }
 
   has(capability: MarketplaceCapability) {
+    const user = this.auth.user();
+    if (!this.auth.marketplaceEligible() || !user?.marketplace_capabilities?.includes(capability))
+      return false;
+    if (capability !== 'organization_workspace' || !user.available_workspaces) return true;
     return (
-      this.auth.marketplaceEligible() &&
-      this.auth.user()?.marketplace_capabilities?.includes(capability) === true
+      user.available_workspaces.includes('organization_workspace') &&
+      (user.organization_memberships?.length ?? 0) > 0
     );
   }
 
@@ -24,9 +28,28 @@ export class AuthPermissions {
     );
   }
 
+  canApplyAsCompany() {
+    const user = this.auth.user();
+    return (
+      this.auth.marketplaceEligible() &&
+      user?.registration_intent === 'company' &&
+      user.available_workspaces?.includes('company_onboarding') === true &&
+      user.account_capabilities?.submit_organization_application === true &&
+      (user.organization_application === null ||
+        user.organization_application?.status === 'rejected')
+    );
+  }
+
   landing() {
     if (this.auth.state().kind === 'unverified') return '/auth/verify-email';
     if (this.has('organization_workspace')) return '/account/organization';
+    const user = this.auth.user();
+    if (this.auth.marketplaceEligible() && user?.registration_intent === 'company') {
+      if (!user.organization_application && this.canApplyAsCompany())
+        return '/account/company-onboarding';
+      if (user.account_capabilities?.view_organization_applications)
+        return '/account/organizations';
+    }
     if (this.has('owner_workspace')) return '/account/owner';
     if (this.has('seeker_workspace')) return '/account/seeker';
     return '/account/profile';

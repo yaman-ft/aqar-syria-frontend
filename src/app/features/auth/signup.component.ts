@@ -27,6 +27,12 @@ type Message = Parameters<Locale['t']>[0];
 const roles = [
   { value: 'seeker', title: 'seekerType', description: 'seekerTypeDescription', icon: 'pi-search' },
   { value: 'owner', title: 'ownerType', description: 'ownerTypeDescription', icon: 'pi-home' },
+  {
+    value: 'company',
+    title: 'companySignupType',
+    description: 'companySignupDescription',
+    icon: 'pi-building',
+  },
 ] as const;
 
 @Component({
@@ -75,6 +81,10 @@ export class SignupComponent {
         });
       });
     }
+  }
+
+  protected selectedRole() {
+    return this.roles.find((role) => role.value === this.form.controls.account_type.value);
   }
 
   protected fieldError(field: Field): Message | null {

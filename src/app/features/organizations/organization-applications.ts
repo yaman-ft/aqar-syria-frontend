@@ -12,7 +12,13 @@ import { OrganizationApi, OrganizationApplication } from './organization-api';
 @Component({
   imports: [DatePipe, ReactiveFormsModule, RouterLink, OwnerRequestState],
   template: `
-    <h1 class="text-3xl mb-4">{{ tr('طلبات تسجيل المؤسسات', 'Organization applications') }}</h1>
+    @if (company) {
+      <h1 class="text-3xl mb-4">
+        {{ tr('بيانات المكتب العقاري', 'Real estate office information') }}
+      </h1>
+    } @else {
+      <h1 class="text-3xl mb-4">{{ tr('طلبات تسجيل المؤسسات', 'Organization applications') }}</h1>
+    }
     <app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
     @if (applying) {
       <form class="card grid gap-4" [formGroup]="form" (ngSubmit)="submit()">
@@ -96,9 +102,17 @@ import { OrganizationApi, OrganizationApplication } from './organization-api';
       </form>
     } @else {
       <div class="flex flex-wrap gap-3 mb-4">
-        <a class="button" routerLink="apply">{{
-          tr('تسجيل مؤسسة', 'Apply for an organization')
-        }}</a>
+        @if (auth.user()?.registration_intent !== 'company' || permissions.canApplyAsCompany()) {
+          <a
+            class="button"
+            [routerLink]="
+              auth.user()?.registration_intent === 'company'
+                ? '/account/company-onboarding'
+                : 'apply'
+            "
+            >{{ tr('تسجيل مؤسسة', 'Apply for an organization') }}</a
+          >
+        }
         <button
           type="button"
           class="button secondary"
@@ -191,6 +205,7 @@ export class OrganizationApplications extends OwnerEditor {
   private readonly router = inject(Router);
   protected readonly permissions = inject(AuthPermissions);
   private readonly revision = signal(0);
+  protected readonly company = this.route.snapshot.data['company'] === true;
   protected readonly applying = this.route.snapshot.data['apply'] === true;
   protected readonly applications = signal<OrganizationApplication[]>([]);
   protected readonly page = signal(1);
