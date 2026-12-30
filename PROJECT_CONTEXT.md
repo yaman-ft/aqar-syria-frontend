@@ -4,6 +4,8 @@ The [Phase 17.3 frontend checkpoint](docs/phase-17-3-frontend.md) tracks the ded
 
 Phase 17.5 completes contact notification polling, authorized notification navigation and shared action feedback. See [contact notifications](docs/phase-17-5-contact-notifications.md).
 
+The disposable HTTPS client preview and its security limitations are documented in [client preview environment](docs/client-preview-environment.md).
+
 The [Phase 17.2 frontend checkpoint](docs/phase-17-2-frontend.md) tracks independent company onboarding, the managed public location diagnosis, and isolated Laravel and PostgreSQL browser verification.
 
 The [Phase 17.1 frontend checkpoint](docs/phase-17-1-frontend.md) tracks the company registration contract blocker, personal owner navigation correction and existing application lifecycle. See [account registration and onboarding](docs/account-registration-and-onboarding.md) for verified payloads and routes.

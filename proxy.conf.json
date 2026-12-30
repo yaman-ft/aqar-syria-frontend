@@ -1,4 +1,14 @@
 {
+  "/api/**": {
+    "target": "http://127.0.0.1:8000",
+    "changeOrigin": false,
+    "secure": false
+  },
+  "/sanctum/**": {
+    "target": "http://127.0.0.1:8000",
+    "changeOrigin": false,
+    "secure": false
+  },
   "/api/v1/advertiser/**": { "target": "http://localhost:8000" },
   "/api/v1/verifications/**": { "target": "http://localhost:8000" },
   "/api/v1/listings": { "target": "http://localhost:8000" },

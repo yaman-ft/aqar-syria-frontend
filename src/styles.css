@@ -10,3 +10,19 @@
 @import './styles/tokens.css';
 @import './styles/base.css';
 @import './styles/motion.css';
+
+.preview-demo-banner {
+  position: sticky;
+  z-index: 1000;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2rem;
+  padding: 0.35rem 1rem;
+  color: #134e4a;
+  background: #ccfbf1;
+  border-bottom: 1px solid #5eead4;
+  font-size: 0.8rem;
+}

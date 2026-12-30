@@ -14,6 +14,8 @@ import { ToastViewport } from './shared/toast-viewport';
 })
 export class App {
   protected readonly navigation = inject(Router).currentNavigation;
+  protected readonly previewDemo =
+    inject(DOCUMENT).defaultView?.location.hostname.endsWith('.trycloudflare.com') ?? false;
 
   constructor() {
     inject(Locale);

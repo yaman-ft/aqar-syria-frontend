@@ -1,5 +1,11 @@
 @if (navigation()) {
   <div class="route-progress" aria-hidden="true"></div>
 }
+@if (previewDemo) {
+  <div class="preview-demo-banner" role="status">
+    <strong>DEMO</strong><span aria-hidden="true"> / </span><bdi>نسخة تجريبية</bdi>
+    <span>Temporary client preview</span>
+  </div>
+}
 <router-outlet />
 <app-toast-viewport />
