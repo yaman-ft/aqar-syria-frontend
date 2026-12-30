@@ -313,7 +313,7 @@ export class PropertyEditor extends OwnerEditor {
   }
 
   protected isPropertyLocationSelectable(location: Location) {
-    return location.location_type === 'city' || location.location_type === 'district';
+    return location.location_type === 'city' || location.location_type === 'district' || location.location_type==="governorate";
   }
 
   protected toggleAmenity(id: number, event: Event) {
