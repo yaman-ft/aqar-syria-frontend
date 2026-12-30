@@ -30,3 +30,10 @@ export function ownerLabel(value: string, language: string) {
   if (language === 'ar') return states[value] ?? value;
   return value.replaceAll('_', ' ').replace(/^./, (first) => first.toUpperCase());
 }
+
+export function contactDecisionLabel(
+  value: import('./owner-api').ContactDecision,
+  language: string,
+) {
+  return value === 'revoked' && language === 'ar' ? 'سُحبت الموافقة' : ownerLabel(value, language);
+}

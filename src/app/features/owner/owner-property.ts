@@ -2,13 +2,14 @@ import { PublicLocationPreview } from './public-location-preview';
 import { OwnerRequestState } from './owner-request-state';
 import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { Media, Property, Verification } from './owner-api';
 import { ownerLabel } from './owner-labels';
+import { IdentityReview } from '../account/identity-review';
 import { OwnerPage } from './owner-page';
 
 @Component({
-  imports: [OwnerRequestState, RouterLink, PublicLocationPreview],
+  imports: [OwnerRequestState, RouterLink, PublicLocationPreview, IdentityReview],
   styleUrl: './owner.css',
   templateUrl: './owner-property.html',
 })
@@ -17,12 +18,13 @@ export class OwnerProperty extends OwnerPage {
   protected readonly id = this.route.snapshot.paramMap.get('id') ?? '';
   protected readonly mode: 'media' | 'verification' | 'detail' =
     this.route.snapshot.data['mode'] ?? 'detail';
-  protected readonly base = ['/account/owner/properties', this.id];
+  protected readonly base = [this.workspace + '/properties', this.id];
   protected readonly property = signal<Property | null>(null);
   protected readonly images = signal<Media[]>([]);
   protected readonly verification = signal<Verification | null>(null);
   protected readonly files = signal<File[]>([]);
   protected readonly previews = signal<{ file: File; url: string }[]>([]);
+  protected readonly uploadProgress = signal<number | null>(null);
   protected readonly uploadDone = signal(false);
   protected readonly uncertainUpload = signal(false);
   protected readonly label = ownerLabel;
@@ -33,12 +35,20 @@ export class OwnerProperty extends OwnerPage {
     this.watch(
       () => {
         this.refresh();
-        return this.api.property(this.id).pipe(
+        const source: Observable<Property> = this.organizationScope
+          ? this.scoped(this.api.managedProperty(this.id)).pipe(
+              map((property) => ({ ...property, location_trail: [] })),
+            )
+          : this.api.property(this.id);
+        return source.pipe(
           switchMap((property) =>
             forkJoin({
               property: of(property),
               images: this.mode === 'media' ? this.api.media(this.id) : of([]),
-              verification: this.mode !== 'media' ? this.api.verification(this.id) : of(null),
+              verification:
+                this.mode !== 'media' && !this.organizationScope && this.manager()
+                  ? this.api.verification(this.id)
+                  : of(null),
             }),
           ),
         );
@@ -95,7 +105,10 @@ export class OwnerProperty extends OwnerPage {
 
   protected upload(input: HTMLInputElement) {
     if (this.busy() || !this.files().length || this.uncertainUpload()) return;
-    const upload = this.api.upload(this.id, this.files());
+    const upload = this.api.upload(this.id, this.files(), (percent) =>
+      this.uploadProgress.set(percent),
+    );
+    this.uploadProgress.set(0);
     this.uncertainUpload.set(true);
     this.clearFiles();
     input.value = '';
@@ -142,6 +155,8 @@ export class OwnerProperty extends OwnerPage {
 
   protected deleteProperty() {
     if (
+      this.manager() &&
+      this.property() &&
       window.confirm(
         this.tr(
           'هل تريد حذف العقار؟ قد تتأثر الإعلانات المرتبطة به.',
@@ -151,7 +166,7 @@ export class OwnerProperty extends OwnerPage {
     ) {
       this.mutate(
         this.api.deleteProperty(this.id),
-        () => void this.router.navigate(['/account/owner/properties']),
+        () => void this.router.navigate([this.workspace + '/properties']),
       );
     }
   }

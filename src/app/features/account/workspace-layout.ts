@@ -97,58 +97,32 @@ const links = [
   imports: [MarketHeader, RouterOutlet, RouterLink, RouterLinkActive, LoadingIndicator],
   template: `
     <app-market-header [redirectAfterLogout]="false" />
-    <main id="main-content" tabindex="-1" class="market-container workspace">
+    <main
+      id="main-content"
+      tabindex="-1"
+      class="market-container workspace"
+      [class.organization-workspace]="inOrganizationWorkspace()"
+    >
       @if (auth.user(); as user) {
-        <aside class="card sidebar">
-          <div class="identity">
-            <span class="avatar" aria-hidden="true">{{
-              (user.first_name || user.email).slice(0, 1).toUpperCase()
-            }}</span>
-            <div>
-              <p dir="auto">
-                <strong>{{
-                  [user.first_name, user.last_name].join(' ').trim() || user.email
-                }}</strong>
-              </p>
-              <p class="muted">{{ role() }}</p>
+        @if (!inOrganizationWorkspace()) {
+          <aside class="card sidebar">
+            <div class="identity">
+              <span class="avatar" aria-hidden="true">{{
+                (user.first_name || user.email).slice(0, 1).toUpperCase()
+              }}</span>
+              <div>
+                <p dir="auto">
+                  <strong>{{
+                    [user.first_name, user.last_name].join(' ').trim() || user.email
+                  }}</strong>
+                </p>
+                <p class="muted">{{ role() }}</p>
+              </div>
             </div>
-          </div>
-          <button type="button" class="button secondary mobile-menu" (click)="drawer.showModal()">
-            <i class="pi pi-bars" aria-hidden="true"></i>{{ locale.t('accountMenu') }}
-          </button>
-          <nav class="desktop-menu" [attr.aria-label]="locale.t('accountMenu')">
-            @for (link of navigation(); track link.route) {
-              <a
-                [routerLink]="'/account/' + link.route"
-                routerLinkActive="current"
-                [routerLinkActiveOptions]="{
-                  exact:
-                    link.route === 'seeker' ||
-                    link.route === 'owner' ||
-                    link.route === 'owner/properties',
-                }"
-                ariaCurrentWhenActive="page"
-              >
-                <i class="pi" [class]="link.icon" aria-hidden="true"></i>{{ locale.t(link.label) }}
-                @if (link.route === 'notifications' && notifications.unread(); as unread) {
-                  <bdi class="ms-auto text-sm font-bold">{{ unread }}</bdi>
-                }
-              </a>
-            }
-            <button
-              type="button"
-              class="button secondary"
-              [disabled]="!!auth.pending()"
-              (click)="logout()"
-            >
-              {{ locale.t('logout') }}
+            <button type="button" class="button secondary mobile-menu" (click)="drawer.showModal()">
+              <i class="pi pi-bars" aria-hidden="true"></i>{{ locale.t('accountMenu') }}
             </button>
-          </nav>
-          <dialog #drawer class="card account-drawer" [attr.aria-label]="locale.t('accountMenu')">
-            <button type="button" class="button secondary" (click)="drawer.close()">
-              {{ locale.t('close') }}
-            </button>
-            <nav [attr.aria-label]="locale.t('accountMenu')">
+            <nav class="desktop-menu" [attr.aria-label]="locale.t('accountMenu')">
               @for (link of navigation(); track link.route) {
                 <a
                   [routerLink]="'/account/' + link.route"
@@ -160,7 +134,6 @@ const links = [
                       link.route === 'owner/properties',
                   }"
                   ariaCurrentWhenActive="page"
-                  (click)="drawer.close()"
                 >
                   <i class="pi" [class]="link.icon" aria-hidden="true"></i
                   >{{ locale.t(link.label) }}
@@ -173,13 +146,48 @@ const links = [
                 type="button"
                 class="button secondary"
                 [disabled]="!!auth.pending()"
-                (click)="drawer.close(); logout()"
+                (click)="logout()"
               >
                 {{ locale.t('logout') }}
               </button>
             </nav>
-          </dialog>
-        </aside>
+            <dialog #drawer class="card account-drawer" [attr.aria-label]="locale.t('accountMenu')">
+              <button type="button" class="button secondary" (click)="drawer.close()">
+                {{ locale.t('close') }}
+              </button>
+              <nav [attr.aria-label]="locale.t('accountMenu')">
+                @for (link of navigation(); track link.route) {
+                  <a
+                    [routerLink]="'/account/' + link.route"
+                    routerLinkActive="current"
+                    [routerLinkActiveOptions]="{
+                      exact:
+                        link.route === 'seeker' ||
+                        link.route === 'owner' ||
+                        link.route === 'owner/properties',
+                    }"
+                    ariaCurrentWhenActive="page"
+                    (click)="drawer.close()"
+                  >
+                    <i class="pi" [class]="link.icon" aria-hidden="true"></i
+                    >{{ locale.t(link.label) }}
+                    @if (link.route === 'notifications' && notifications.unread(); as unread) {
+                      <bdi class="ms-auto text-sm font-bold">{{ unread }}</bdi>
+                    }
+                  </a>
+                }
+                <button
+                  type="button"
+                  class="button secondary"
+                  [disabled]="!!auth.pending()"
+                  (click)="drawer.close(); logout()"
+                >
+                  {{ locale.t('logout') }}
+                </button>
+              </nav>
+            </dialog>
+          </aside>
+        }
       } @else {
         <app-loading-indicator />
       }
@@ -197,6 +205,11 @@ export class WorkspaceLayout {
   private readonly destroy = inject(DestroyRef);
   private readonly feedback = inject(Feedback);
   private readonly seo = inject(Seo);
+  protected readonly inOrganizationWorkspace = computed(() => {
+    this.router.lastSuccessfulNavigation();
+    const segments = this.router.parseUrl(this.router.url).root.children['primary']?.segments;
+    return segments?.[0]?.path === 'account' && segments[1]?.path === 'organization';
+  });
   private readonly inOwnerWorkspace = computed(() => {
     this.router.lastSuccessfulNavigation();
     const path = this.router.parseUrl(this.router.url).root.children['primary']?.segments;

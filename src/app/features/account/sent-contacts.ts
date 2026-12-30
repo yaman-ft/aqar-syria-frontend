@@ -11,9 +11,11 @@ import { RequestFeedback } from '../../shared/request-feedback';
 import { readState } from '../public/read-state';
 import { safeId } from '../public/search-state';
 import { slugPattern } from '../public/market.models';
+import { contactDecisionLabel } from '../owner/owner-labels';
 import { AccountMarketApi } from './account-market-api';
 
 @Component({
+  host: { '(window:focus)': 'reload()' },
   imports: [DatePipe, LoadingIndicator, RequestFeedback, RouterLink],
   template: `
     <h1 class="text-3xl mb-5">{{ locale.t('contactRequests') }}</h1>
@@ -35,7 +37,29 @@ import { AccountMarketApi } from './account-market-api';
           } @else {
             <p class="muted">{{ locale.t('resourceMissing') }}</p>
           }
-          <p class="font-bold">{{ locale.t(statuses[result.value.status]) }}</p>
+          <p class="font-bold">
+            {{
+              result.value.decision
+                ? label(result.value.decision, locale.current())
+                : locale.t(statuses[result.value.status])
+            }}
+          </p>
+          @if (
+            approvedWhatsApp(result.value.decision, result.value.approved_contact);
+            as destination
+          ) {
+            <a
+              class="button justify-self-start"
+              [href]="destination"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{ locale.current() === 'ar' ? 'فتح واتساب' : 'Open WhatsApp' }}
+            </a>
+          }
+          <button type="button" class="text-link justify-self-start" (click)="reload()">
+            {{ locale.current() === 'ar' ? 'تحديث الحالة' : 'Refresh status' }}
+          </button>
           <time class="muted" [attr.datetime]="result.value.created_at">{{
             result.value.created_at | date: 'mediumDate'
           }}</time>
@@ -70,7 +94,13 @@ import { AccountMarketApi } from './account-market-api';
                   <bdi>{{ listing.title }}</bdi>
                 </p>
               }
-              <p class="font-bold">{{ locale.t(statuses[item.status]) }}</p>
+              <p class="font-bold">
+                {{
+                  item.decision
+                    ? label(item.decision, locale.current())
+                    : locale.t(statuses[item.status])
+                }}
+              </p>
               <time class="muted" [attr.datetime]="item.created_at">{{
                 item.created_at | date: 'mediumDate'
               }}</time>
@@ -112,6 +142,8 @@ import { AccountMarketApi } from './account-market-api';
   `,
 })
 export class SentContacts {
+  protected readonly label = contactDecisionLabel;
+  protected readonly approvedWhatsApp = approvedWhatsApp;
   protected readonly permissions = inject(AuthPermissions);
   protected readonly locale = inject(Locale);
   private readonly auth = inject(AuthService);
@@ -154,4 +186,15 @@ export class SentContacts {
   protected reload() {
     this.version.update((version) => version + 1);
   }
+}
+
+export function approvedWhatsApp(
+  decision: string | null | undefined,
+  contact?: { channel: string; url: string },
+) {
+  return decision === 'approved' &&
+    contact?.channel === 'whatsapp' &&
+    /^https:\/\/wa\.me\/[1-9]\d{7,14}$/.test(contact.url)
+    ? contact.url
+    : null;
 }

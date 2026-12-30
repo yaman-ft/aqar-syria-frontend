@@ -11,21 +11,28 @@
   @if (property()) {
     <div class="owner-actions">
       <a class="button secondary" [routerLink]="base">{{ tr('التفاصيل', 'Details') }}</a>
-      <a class="button secondary" [routerLink]="[...base, 'edit']">{{ tr('تعديل', 'Edit') }}</a>
-      <a class="button secondary" [routerLink]="[...base, 'media']">{{ tr('الصور', 'Images') }}</a>
-      <a class="button secondary" [routerLink]="[...base, 'verification']">{{
-        tr('التوثيق', 'Verification')
-      }}</a>
-      <a class="button" routerLink="/account/owner/listings/new" [queryParams]="{ property: id }">{{
-        tr('إنشاء إعلان', 'Create listing')
-      }}</a>
+      @if (manager()) {
+        <a class="button secondary" [routerLink]="[...base, 'edit']">{{ tr('تعديل', 'Edit') }}</a>
+        <a class="button secondary" [routerLink]="[...base, 'media']">{{
+          tr('الصور', 'Images')
+        }}</a>
+        <a class="button secondary" [routerLink]="[...base, 'verification']">{{
+          tr('التوثيق', 'Verification')
+        }}</a>
+        <a
+          class="button"
+          [routerLink]="workspace + '/listings/new'"
+          [queryParams]="{ property: id }"
+          >{{ tr('إنشاء إعلان', 'Create listing') }}</a
+        >
+      }
     </div>
   }
 </header>
 <app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
 @if (property(); as current) {
   @if (mode !== 'verification') {
-    <app-public-location-preview [property]="current" [showEdit]="true" />
+    <app-public-location-preview [property]="current" [showEdit]="manager()" />
   }
   @switch (mode) {
     @case ('media') {
@@ -41,6 +48,13 @@
           </p>
           @if (current.media_limits?.processing_available === false) {
             <p role="alert">{{ locale.t('processingUnavailable') }}</p>
+          }
+          @if (busy() && uploadProgress() !== null) {
+            <progress
+              [value]="uploadProgress()!"
+              max="100"
+              [attr.aria-label]="tr('تقدم رفع الصور', 'Image upload progress')"
+            ></progress>
           }
           @if (uploadDone()) {
             <p role="status">{{ tr('تم حفظ الصور', 'Images saved') }}</p>
@@ -168,50 +182,54 @@
             )
           }}
         </p>
-        @if (verification(); as receipt) {
-          <span class="owner-badge">{{ label(receipt.status, locale.current()) }}</span>
-          @if (receipt.reason) {
-            <p dir="auto">{{ receipt.reason }}</p>
+        @if (organizationScope) {
+          <app-identity-review [property]="id" />
+        } @else {
+          @if (verification(); as receipt) {
+            <span class="owner-badge">{{ label(receipt.status, locale.current()) }}</span>
+            @if (receipt.reason) {
+              <p dir="auto">{{ receipt.reason }}</p>
+            }
+            @for (document of receipt.documents; track document.id) {
+              <a
+                class="text-link"
+                [href]="'/api/v1/verifications/' + receipt.id + '/documents/' + document.id"
+                >{{ tr('تنزيل المستند', 'Download document') }} {{ $index + 1 }}</a
+              >
+            }
           }
-          @for (document of receipt.documents; track document.id) {
-            <a
-              class="text-link"
-              [href]="'/api/v1/verifications/' + receipt.id + '/documents/' + document.id"
-              >{{ tr('تنزيل المستند', 'Download document') }} {{ $index + 1 }}</a
+          @if (
+            !loading() &&
+            verification()?.status !== 'pending_review' &&
+            verification()?.status !== 'verified'
+          ) {
+            <label
+              >{{ tr('المستندات الخاصة', 'Private documents') }}
+              <input
+                #documents
+                type="file"
+                accept="application/pdf,image/jpeg,image/png"
+                multiple
+                (change)="select($event, false)"
+              />
+            </label>
+            <button
+              class="button justify-self-start"
+              [disabled]="busy() || !files().length"
+              (click)="submitVerification(documents)"
             >
+              {{ tr('إرسال طلب التوثيق', 'Submit verification request') }}
+            </button>
           }
-        }
-        @if (
-          !loading() &&
-          verification()?.status !== 'pending_review' &&
-          verification()?.status !== 'verified'
-        ) {
-          <label
-            >{{ tr('المستندات الخاصة', 'Private documents') }}
-            <input
-              #documents
-              type="file"
-              accept="application/pdf,image/jpeg,image/png"
-              multiple
-              (change)="select($event, false)"
-            />
-          </label>
           <button
-            class="button justify-self-start"
-            [disabled]="busy() || !files().length"
-            (click)="submitVerification(documents)"
+            type="button"
+            class="button secondary justify-self-start"
+            [disabled]="loading() || busy()"
+            (click)="reload()"
           >
-            {{ tr('إرسال طلب التوثيق', 'Submit verification request') }}
+            {{ tr('تحديث الحالة', 'Refresh status') }}
           </button>
         }
-        <button
-          type="button"
-          class="button secondary justify-self-start"
-          [disabled]="loading() || busy()"
-          (click)="reload()"
-        >
-          {{ tr('تحديث الحالة', 'Refresh status') }}
-        </button>
       </section>
     }
     @default {
@@ -230,13 +248,15 @@
         @if (verification(); as receipt) {
           <p>{{ tr('التوثيق', 'Verification') }} · {{ label(receipt.status, locale.current()) }}</p>
         }
-        <button
-          class="button secondary justify-self-start"
-          [disabled]="busy()"
-          (click)="deleteProperty()"
-        >
-          {{ tr('حذف العقار', 'Delete property') }}
-        </button>
+        @if (manager()) {
+          <button
+            class="button secondary justify-self-start"
+            [disabled]="busy()"
+            (click)="deleteProperty()"
+          >
+            {{ tr('حذف العقار', 'Delete property') }}
+          </button>
+        }
       </article>
     }
   }

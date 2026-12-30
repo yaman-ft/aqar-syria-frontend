@@ -171,6 +171,19 @@ export class Notifications {
   ): { route: string; label: Message } | null {
     if (type === 'organization_application')
       return { route: '/account/organizations', label: 'organizationApplications' };
+    if (
+      type === 'contact' &&
+      transition &&
+      ['approved', 'rejected', 'revoked'].includes(transition) &&
+      this.permissions.has('contact_requests')
+    ) {
+      return {
+        route: this.permissions.has('seeker_workspace')
+          ? '/account/seeker/contact-requests'
+          : '/account/contact-requests',
+        label: 'openContactNotification',
+      };
+    }
     if (!this.permissions.has('owner_workspace')) return null;
     switch (type) {
       case 'listing':
@@ -196,6 +209,14 @@ export class Notifications {
     return this.locale.t(categories.get(type) ?? 'notifications');
   }
   protected description(transition: string | null) {
+    if (transition === 'approved' || transition === 'rejected' || transition === 'revoked') {
+      const language = this.locale.current();
+      return {
+        approved: language === 'ar' ? 'تمت الموافقة' : 'Approved',
+        rejected: language === 'ar' ? 'تم الرفض' : 'Rejected',
+        revoked: language === 'ar' ? 'تم السحب' : 'Revoked',
+      }[transition];
+    }
     const message = transition ? transitions.get(transition) : undefined;
     return message ? this.locale.t(message) : null;
   }

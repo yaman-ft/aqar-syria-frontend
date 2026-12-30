@@ -8,7 +8,10 @@
       <a class="button secondary" [routerLink]="[...base, 'history']">{{
         tr('السجل', 'History')
       }}</a>
-      @if (record.publication_status === 'draft' || record.publication_status === 'rejected') {
+      @if (
+        manager() &&
+        (record.publication_status === 'draft' || record.publication_status === 'rejected')
+      ) {
         <a class="button" [routerLink]="[...base, 'edit']">{{
           tr('تعديل الإعلان', 'Edit listing')
         }}</a>
@@ -148,7 +151,7 @@
           <p>{{ tr('طلب التجديد قيد المراجعة', 'Renewal awaiting review') }}</p>
         }
         @if (property(); as item) {
-          <a class="text-link" [routerLink]="['/account/owner/properties', item.id]"
+          <a class="text-link" [routerLink]="[workspace + '/properties', item.id]"
             >{{ tr('العقار', 'Property') }} · {{ item.total_area }} m²</a
           >
           @if (typeName(item.property_type_id); as type) {
@@ -193,7 +196,7 @@
         </section>
       }
       <div class="owner-actions">
-        @if (status() === 'draft') {
+        @if (manager() && status() === 'draft') {
           <button class="button" [disabled]="busy() || loading()" (click)="act('submit')">
             {{ tr('إرسال للمراجعة', 'Submit for review') }}
           </button>
@@ -203,7 +206,7 @@
             {{ tr('طلب التجديد', 'Request renewal') }}
           </button>
         }
-        @if (status() !== 'closed' && status() !== 'archived') {
+        @if (manager() && status() !== 'closed' && status() !== 'archived') {
           <button class="button secondary" [disabled]="busy() || loading()" (click)="act('close')">
             {{ tr('إغلاق الإعلان', 'Close listing') }}
           </button>
@@ -215,7 +218,9 @@
             {{ tr('أرشفة الإعلان', 'Archive listing') }}
           </button>
         }
-        @if (status() === 'draft' || status() === 'archived' || status() === 'closed') {
+        @if (
+          manager() && (status() === 'draft' || status() === 'archived' || status() === 'closed')
+        ) {
           <button class="button secondary" [disabled]="busy() || loading()" (click)="remove()">
             {{ tr('حذف الإعلان', 'Delete listing') }}
           </button>

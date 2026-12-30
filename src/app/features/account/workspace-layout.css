@@ -72,3 +72,7 @@
     display: inline-flex;
   }
 }
+
+.workspace.organization-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}

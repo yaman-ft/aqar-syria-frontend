@@ -17,9 +17,7 @@ export class ListingEditor extends OwnerEditor {
   private readonly router = inject(Router);
   private readonly organizations = inject(OrganizationApi);
   protected readonly organizationMode = this.route.snapshot.data['organization'] === true;
-  private readonly organization = this.organizationMode
-    ? this.auth.context()?.organization.id
-    : undefined;
+  private readonly organization = this.organizationMode ? this.activeScopeId() : undefined;
   protected readonly id = this.route.snapshot.paramMap.has('id')
     ? Number(this.route.snapshot.paramMap.get('id'))
     : null;
@@ -41,6 +39,7 @@ export class ListingEditor extends OwnerEditor {
     advertiser_relationship: ['', [Validators.required, Validators.maxLength(100)]],
     rental_period: ['', Validators.maxLength(50)],
     is_negotiable: false,
+    contact_whatsapp: ['', Validators.pattern(/^\+[1-9]\d{7,14}$/)],
   });
 
   constructor() {
@@ -50,10 +49,15 @@ export class ListingEditor extends OwnerEditor {
       () =>
         forkJoin({
           currencies: this.api.references('currencies'),
-          listing: this.id !== null ? this.api.listing(this.id) : of(null),
+          listing:
+            this.id !== null
+              ? this.scoped(this.api.listing(this.id, this.organizationMode))
+              : of(null),
           property:
-            !this.organizationMode && !this.id && requestedProperty
-              ? this.api.property(requestedProperty)
+            !this.id && requestedProperty
+              ? this.organizationMode
+                ? this.scoped(this.api.managedProperty(requestedProperty))
+                : this.api.property(requestedProperty)
               : of(null),
         }),
       (result) => {
@@ -67,7 +71,12 @@ export class ListingEditor extends OwnerEditor {
                 ? [
                     {
                       ...result.property,
-                      location: result.property.location_trail.at(-1) ?? null,
+                      location:
+                        'location_trail' in result.property
+                          ? ((result.property as import('./owner-api').Property).location_trail.at(
+                              -1,
+                            ) ?? null)
+                          : null,
                       cover_id: null,
                       verification_status: null,
                     },
@@ -83,20 +92,18 @@ export class ListingEditor extends OwnerEditor {
       this.watch(
         () =>
           this.organizationMode
-            ? this.organization && this.auth.context()?.organization.id === this.organization
+            ? this.organization && this.activeScopeId() === this.organization
               ? this.organizations.properties(this.organization, this.page()).pipe(
                   map((result) => ({
-                    data: result.data
-                      .filter((row) => row.organization_id === this.organization)
-                      .map((row) => ({
-                        id: row.id,
-                        total_area: row.total_area,
-                        location: null,
-                        property_type_id: null,
-                        availability_status: null,
-                        cover_id: null,
-                        verification_status: null,
-                      })),
+                    data: result.data.map((row) => ({
+                      id: row.id,
+                      total_area: row.total_area,
+                      location: null,
+                      property_type_id: null,
+                      availability_status: null,
+                      cover_id: null,
+                      verification_status: null,
+                    })),
                     next_page_url: result.links.next,
                   })),
                 )
@@ -117,15 +124,16 @@ export class ListingEditor extends OwnerEditor {
   }
 
   protected save() {
-    const { currency_id, property_id, rental_period, ...rest } = this.form.getRawValue();
+    const { currency_id, property_id, rental_period, contact_whatsapp, ...rest } =
+      this.form.getRawValue();
     if (
       this.organizationMode &&
       (!this.organization ||
-        this.organization !== this.auth.context()?.organization.id ||
-        !this.properties().some((property) => property.id === property_id))
+        this.organization !== this.activeScopeId() ||
+        (!this.id && !this.properties().some((property) => property.id === property_id)))
     )
       return;
-    if (this.form.invalid || !currency_id || (!this.id && !property_id)) {
+    if (this.form.invalid || !currency_id || (this.id ? !this.editable() : !property_id)) {
       this.error.set('invalid');
       this.form.markAllAsTouched();
       return;
@@ -133,6 +141,7 @@ export class ListingEditor extends OwnerEditor {
     const input: ListingInput = {
       ...rest,
       currency_id,
+      contact_whatsapp: contact_whatsapp.trim() || null,
       rental_period: rest.purpose === 'rent' ? rental_period || null : null,
     };
     this.mutate(
@@ -141,7 +150,7 @@ export class ListingEditor extends OwnerEditor {
         this.form.markAsPristine();
         void this.router.navigate(
           this.organizationMode
-            ? ['/account/organization/listings']
+            ? ['/account/organization/listings', listing.id]
             : ['/account/owner/listings', listing.id],
         );
       },
@@ -153,7 +162,11 @@ export class ListingEditor extends OwnerEditor {
       listing.publication_status === 'draft' || listing.publication_status === 'rejected',
     );
     if (!this.editable()) this.error.set('conflict');
-    this.form.reset({ ...listing, rental_period: listing.rental_period ?? '' });
+    this.form.reset({
+      ...listing,
+      rental_period: listing.rental_period ?? '',
+      contact_whatsapp: listing.contact_whatsapp ?? '',
+    });
   }
 
   private merge(properties: PropertySummary[], additional: PropertySummary[]) {

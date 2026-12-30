@@ -1,7 +1,7 @@
 import type { RegionBoundary } from './location-boundary';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map } from 'rxjs';
+import { filter, map, tap } from 'rxjs';
 import { requireSafeIds } from '../../core/api/models';
 
 export const availability = ['available', 'reserved', 'sold', 'rented', 'unavailable'] as const;
@@ -60,6 +60,7 @@ export type PublicLocationStatus =
   | 'private_coordinate_collision';
 
 export interface ManagedProperty extends PropertyInput {
+  updated_at?: string;
   public_location_status?: PublicLocationStatus;
   id: string;
   organization_id: number | null;
@@ -71,7 +72,7 @@ export interface ManagedProperty extends PropertyInput {
 
 export interface Property extends ManagedProperty {
   location_trail: Location[];
-  media_limits: {
+  media_limits?: {
     max_images: number;
     max_kibibytes: number;
     max_batch_files?: number;
@@ -98,6 +99,7 @@ export interface ListingInput {
   advertiser_relationship: string;
   rental_period: string | null;
   is_negotiable: boolean;
+  contact_whatsapp?: string | null;
 }
 export interface Listing extends ListingInput {
   id: number;
@@ -127,7 +129,9 @@ export interface Overview {
   attention: Listing[];
 }
 export type ContactStatus = 'new' | 'contacted' | 'closed';
+export type ContactDecision = 'pending' | 'approved' | 'rejected' | 'revoked';
 export interface Contact {
+  decision?: ContactDecision | null;
   id: number;
   listing_id: number;
   status: ContactStatus;
@@ -149,6 +153,7 @@ export interface Renewal {
   status: 'pending' | 'approved' | 'rejected' | 'cancelled';
   requested_at: string;
   reviewed_at: string | null;
+  previous_expires_at?: string | null;
   new_expires_at: string | null;
   reason: string | null;
 }
@@ -263,9 +268,9 @@ export class OwnerApi {
   listings(page: number, status: string) {
     return this.page<Listing>(personal + '/listings', status ? { page, status } : { page });
   }
-  listing(id: number) {
+  listing(id: number, organization = false) {
     requireSafeIds(id);
-    return this.data<Listing>(personal + '/listings/' + id);
+    return this.data<Listing>(organization ? this.listingUrl(id) : personal + '/listings/' + id);
   }
   saveListing(body: ListingInput | (ListingInput & { property_id: string }), id?: number) {
     return this.data<Listing>(id ? this.listingUrl(id) : listings, id ? 'PATCH' : 'POST', body);
@@ -303,6 +308,13 @@ export class OwnerApi {
   contact(id: number, organization?: number) {
     return this.data<Contact>((organization ? advertiser : personal) + '/contact-requests/' + id);
   }
+  contactDecision(id: number, decision: Exclude<ContactDecision, 'pending'>) {
+    return this.data<Contact>(
+      advertiser + '/contact-requests/' + id + '/decision',
+      'POST',
+      decision === 'approved' ? { decision, consent: true } : { decision },
+    );
+  }
   contactStatus(id: number, status: Exclude<ContactStatus, 'new'>) {
     return this.data<Contact>(advertiser + '/contact-requests/' + id + '/status', 'PATCH', {
       status,
@@ -321,8 +333,25 @@ export class OwnerApi {
     );
   }
 
-  upload(id: string, files: readonly File[]) {
-    return this.data<Media[]>(this.mediaUrl(id), 'POST', this.files('images[]', files));
+  upload(
+    id: string,
+    files: readonly File[],
+    progress: (percent: number) => void = () => undefined,
+  ) {
+    return this.http
+      .post<Envelope<Media[]>>(this.mediaUrl(id), this.files('images[]', files), {
+        ...options,
+        observe: 'events',
+        reportProgress: true,
+      })
+      .pipe(
+        tap((event) => {
+          if (event.type === HttpEventType.UploadProgress && event.total)
+            progress(Math.round((event.loaded * 100) / event.total));
+        }),
+        filter((event) => event.type === HttpEventType.Response),
+        map((event) => event.body?.data ?? []),
+      );
   }
   editMedia(id: string, media: string, alt_text: string | null) {
     return this.data<Media>(this.mediaUrl(id, media), 'PATCH', { alt_text });

@@ -17,6 +17,30 @@ describe('Phase 17 organization contracts', () => {
   });
   afterEach(() => http.verify());
 
+  it('reads dashboard metrics without creating a session context or sending a write', () => {
+    api.dashboard(17).subscribe((response) => expect(response.data.active_listings).toBe(4));
+    const request = http.expectOne('/api/v1/organizations/17/dashboard');
+    expect(request.request.method).toBe('GET');
+    expect(request.request.transferCache).toBe(false);
+    request.flush({ data: { active_listings: 4 } });
+  });
+
+  it('uses tenant-scoped listing, property and renewal pagination with server totals', () => {
+    api.listings(17, 2, 'pending_review').subscribe((page) => expect(page.meta.total).toBe(24));
+    http
+      .expectOne('/api/v1/organizations/17/listings?page=2&publication_status=pending_review')
+      .flush({ data: [], links: { next: null }, meta: { total: 24 } });
+    api.properties(19, 1, 'reserved').subscribe((page) => expect(page.meta.total).toBe(3));
+    http
+      .expectOne('/api/v1/organizations/19/properties?page=1&availability_status=reserved')
+      .flush({ data: [], links: { next: null }, meta: { total: 3 } });
+    api.renewals(19, 1, 'pending').subscribe((page) => expect(page.total).toBe(1));
+    http
+      .expectOne('/api/v1/organizations/19/renewals?page=1&status=pending')
+      .flush({ data: [], total: 1, next_page_url: null });
+    http.expectNone((request) => request.url.startsWith('/api/v1/advertiser/'));
+  });
+
   it('fetches a numbered application page and submits exactly the application fields after CSRF', () => {
     api.applications(2).subscribe();
     http

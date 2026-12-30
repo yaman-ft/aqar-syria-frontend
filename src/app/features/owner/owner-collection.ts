@@ -1,11 +1,12 @@
 import { OwnerRequestState } from './owner-request-state';
 import { DatePipe } from '@angular/common';
-import { Component, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import {
   availability,
   Contact,
+  ContactDecision,
   effectiveStatus,
   Listing,
   listingStates,
@@ -14,7 +15,8 @@ import {
   Reference,
   Renewal,
 } from './owner-api';
-import { ownerLabel } from './owner-labels';
+import { OrganizationApi } from '../organizations/organization-api';
+import { contactDecisionLabel, ownerLabel } from './owner-labels';
 import { OwnerPage } from './owner-page';
 
 interface Row {
@@ -29,6 +31,7 @@ interface Row {
   photo?: string;
   verification?: string | null;
   review?: string | null;
+  decision?: ContactDecision | null;
   renewal?: string | null;
 }
 
@@ -55,10 +58,15 @@ export class OwnerCollection extends OwnerPage {
     contacts: ['new', 'contacted', 'closed'],
   }[this.kind];
   protected readonly label = ownerLabel;
+  protected readonly decisionLabel = contactDecisionLabel;
   protected readonly page = signal(1);
   protected readonly next = signal(false);
   protected readonly rows = signal<Row[]>([]);
-  private readonly statusFilter = signal('');
+  private readonly organizations = inject(OrganizationApi);
+  protected readonly total = signal<number | null>(null);
+  protected readonly statusFilter = signal(
+    this.filters.find((value) => value === this.route.snapshot.queryParamMap.get('status')) ?? '',
+  );
   protected readonly availability = availability;
   protected readonly types = signal<Reference[]>([]);
   protected readonly regions = signal<Location[]>([]);
@@ -88,7 +96,8 @@ export class OwnerCollection extends OwnerPage {
     }
     this.watch(
       () => this.load(this.page(), this.statusFilter(), this.locale.current()),
-      ({ rows, next }) => {
+      ({ rows, next, total }) => {
+        this.total.set(total ?? null);
         this.rows.set(rows);
         this.next.set(next);
       },
@@ -97,7 +106,7 @@ export class OwnerCollection extends OwnerPage {
 
   protected rowLink(row: Row) {
     if (this.verificationMode) return ['/account/owner/properties', row.target, 'verification'];
-    if (this.kind === 'renewals') return ['/account/owner/listings', row.target];
+    if (this.kind === 'renewals') return [this.workspace + '/listings', row.target];
     return [row.target];
   }
 
@@ -123,7 +132,7 @@ export class OwnerCollection extends OwnerPage {
     page: number,
     status: string,
     language: string,
-  ): Observable<{ rows: Row[]; next: boolean }> {
+  ): Observable<{ rows: Row[]; next: boolean; total?: number }> {
     switch (this.kind) {
       case 'properties':
         return this.api.properties(page, this.propertyFilters()).pipe(
@@ -140,10 +149,15 @@ export class OwnerCollection extends OwnerPage {
           })),
         );
       case 'renewals':
-        return this.api.renewals(page, status).pipe(
+        return (
+          this.scopeId
+            ? this.organizations.renewals(this.scopeId, page, status)
+            : this.api.renewals(page, status)
+        ).pipe(
           map((response) => ({
             rows: response.data.map((record) => this.renewalRow(record)),
             next: !!response.next_page_url,
+            total: 'total' in response ? Number(response.total) : undefined,
           })),
         );
       case 'contacts':
@@ -156,9 +170,17 @@ export class OwnerCollection extends OwnerPage {
           ? this.auth.context()?.organization.id
           : undefined;
         if (this.organizationMode && !organization) return of({ rows: [], next: false });
-        return this.api.contacts(page, status, organization).pipe(
+        const contacts: Observable<{
+          data: Contact[];
+          links: { next: string | null };
+          meta?: { total: number };
+        }> = organization
+          ? this.organizations.contacts(organization, page, status)
+          : this.api.contacts(page, status);
+        return contacts.pipe(
           map((response) => ({
             rows: response.data.map((record) => this.contactRow(record, language)),
+            total: response.meta?.total,
             next: !!response.links.next,
           })),
         );
@@ -223,7 +245,7 @@ export class OwnerCollection extends OwnerPage {
       title: this.tr('إعلان', 'Listing') + ' #' + renewal.listing_id,
       status: renewal.status,
       date: renewal.requested_at,
-      expires: renewal.new_expires_at,
+      expires: renewal.new_expires_at ?? renewal.previous_expires_at,
       reason: renewal.status === 'rejected' ? renewal.reason : null,
     };
   }
@@ -234,6 +256,7 @@ export class OwnerCollection extends OwnerPage {
       target: contact.id,
       title: this.tr('طلب', 'Request') + ' #' + contact.id,
       status: contact.status,
+      decision: contact.decision,
       details:
         this.tr('إعلان', 'Listing') +
         ' #' +

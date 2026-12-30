@@ -7,6 +7,10 @@ const ownerPaths = [
   /^\/account\/owner\/contact-requests\/[1-9]\d{0,15}$/,
 ];
 
+const organizationPaths = ownerPaths.map(
+  (pattern) => new RegExp(pattern.source.replace('/owner', '/organization')),
+);
+
 export function authorizedReturn(
   url: string | null,
   has: (capability: MarketplaceCapability) => boolean,
@@ -18,7 +22,12 @@ export function authorizedReturn(
   if (/^\/account\/(?:profile|security|notifications)$/.test(path)) return url;
   if (has('owner_workspace') && ownerPaths.some((pattern) => pattern.test(path))) return url;
   if (/^\/account\/organizations(?:\/apply)?$/.test(path)) return url;
-  if (path === '/account/organization' && has('organization_workspace')) return url;
+  if (
+    has('organization_workspace') &&
+    (organizationPaths.some((pattern) => pattern.test(path)) ||
+      /^\/account\/organization\/(?:profile|members|invitations)$/.test(path))
+  )
+    return url;
   if (path === '/account/favorites' && has('listing_favorites')) return url;
   if (/^\/account\/contact-requests(?:\/[1-9]\d{0,15})?$/.test(path) && has('contact_requests'))
     return url;

@@ -87,6 +87,23 @@
         {{ tr('قابل للتفاوض', 'Negotiable') }}</span
       ></label
     >
+    <label>
+      {{ tr('واتساب للمشاركة بعد الموافقة', 'WhatsApp for approved contact requests') }}
+      <input
+        type="tel"
+        dir="ltr"
+        formControlName="contact_whatsapp"
+        maxlength="16"
+        placeholder="+963…"
+      />
+    </label>
+    @if (form.controls.contact_whatsapp.invalid && form.controls.contact_whatsapp.touched) {
+      <p role="alert">
+        {{
+          tr('أدخل رقماً دولياً يبدأ بعلامة +.', 'Enter an international number beginning with +.')
+        }}
+      </p>
+    }
     <div class="owner-actions">
       <button type="submit" class="button" [disabled]="busy()">
         {{ tr('حفظ المسودة', 'Save draft') }}

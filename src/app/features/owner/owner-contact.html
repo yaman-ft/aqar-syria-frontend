@@ -5,14 +5,97 @@
 @if (contact(); as request) {
   <div class="owner-stack">
     <article class="card owner-card">
-      @if (organizationMode) {
-        <p>{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</p>
-      } @else {
-        <a class="text-link" [routerLink]="['/account/owner/listings', request.listing_id]"
-          >{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</a
-        >
-      }
+      <a class="text-link" [routerLink]="[workspace + '/listings', request.listing_id]"
+        >{{ tr('الإعلان', 'Listing') }} #{{ request.listing_id }}</a
+      >
       <span class="owner-badge">{{ label(request.status, locale.current()) }}</span>
+      @if (request.decision) {
+        <p>
+          {{ tr('قرار الموافقة', 'Approval decision') }} ·
+          {{ decisionLabel(request.decision, locale.current()) }}
+        </p>
+      }
+      @if (request.decision === 'pending') {
+        <div class="owner-actions">
+          <button
+            type="button"
+            class="button"
+            [disabled]="busy()"
+            (click)="consent.reset(); approval.showModal()"
+          >
+            {{ tr('موافقة', 'Approve') }}
+          </button>
+          <button
+            type="button"
+            class="button secondary"
+            [disabled]="busy()"
+            (click)="decide('rejected')"
+          >
+            {{ tr('رفض', 'Reject') }}
+          </button>
+        </div>
+      } @else if (request.decision === 'approved') {
+        <button
+          type="button"
+          class="button secondary"
+          [disabled]="busy()"
+          (click)="decide('revoked')"
+        >
+          {{ tr('سحب الموافقة', 'Revoke approval') }}
+        </button>
+      }
+      <dialog
+        #approval
+        class="card max-w-md"
+        [attr.aria-label]="tr('الموافقة على طلب التواصل', 'Approve contact request')"
+      >
+        <h2>{{ tr('الموافقة على طلب التواصل', 'Approve contact request') }}</h2>
+        <p>
+          {{
+            tr(
+              'ستتم مشاركة رقم واتساب المسجل في الإعلان مع مقدم الطلب.',
+              'The WhatsApp number on the listing will be disclosed to the requester.'
+            )
+          }}
+        </p>
+        @if (channel(); as destination) {
+          <p>
+            {{ tr('القناة التي ستُكشف', 'Contact channel to be disclosed') }} · WhatsApp
+            <bdi dir="ltr">{{ destination }}</bdi>
+          </p>
+        } @else {
+          <p role="alert">
+            {{
+              tr(
+                'تعذّر تحميل رقم واتساب صالح لهذا الإعلان.',
+                'A valid WhatsApp number for this listing is unavailable.'
+              )
+            }}
+          </p>
+        }
+        <label class="flex gap-2 my-3"
+          ><input type="checkbox" [formControl]="consent" />
+          {{
+            tr(
+              'أوافق على مشاركة واتساب هذا الإعلان',
+              'I consent to sharing this listing’s WhatsApp contact'
+            )
+          }}
+        </label>
+        <div class="owner-actions">
+          <button
+            type="button"
+            class="button"
+            [disabled]="!consent.value || !channel() || busy()"
+            (click)="approval.close(); decide('approved')"
+          >
+            {{ tr('تأكيد الموافقة', 'Confirm approval') }}
+          </button>
+          <button type="button" class="button secondary" (click)="approval.close()">
+            {{ locale.t('close') }}
+          </button>
+        </div>
+      </dialog>
       <p class="owner-description" dir="auto">{{ request.message }}</p>
       @if (request.shared_contact) {
         <p>

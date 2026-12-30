@@ -35,6 +35,8 @@ interface NotificationEntry {
 }
 
 interface SentContactRequest {
+  decision?: import('../owner/owner-api').ContactDecision | null;
+  approved_contact?: { channel: 'whatsapp'; url: string };
   id: number;
   listing_id: number;
   status: 'new' | 'contacted' | 'closed';

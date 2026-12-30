@@ -1,4 +1,6 @@
-# Marketplace project context
+﻿# Marketplace project context
+
+The [Phase 17.3 frontend checkpoint](docs/phase-17-3-frontend.md) tracks the dedicated organization workspace, scoped Laravel reads, contact approval, and isolated browser evidence. The [workspace completion matrix](docs/organization-workspace-completion.md) records remaining contract gaps.
 
 The [Phase 17.2 frontend checkpoint](docs/phase-17-2-frontend.md) tracks independent company onboarding, the managed public location diagnosis, and isolated Laravel and PostgreSQL browser verification.
 

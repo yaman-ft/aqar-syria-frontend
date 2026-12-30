@@ -18,7 +18,7 @@ import {
   imports: [DatePipe, ReactiveFormsModule, RouterLink, OwnerRequestState],
   template: `
     <h1 class="text-3xl mb-4">
-      {{ invitations ? tr('الدعوات', 'Invitations') : tr('الموظفون', 'Members') }}
+      {{ invitations ? tr('الدعوات', 'Invitations') : tr('الموظفون', 'Employees') }}
     </h1>
     <a class="text-link" routerLink="/account/organization">{{
       locale.t('organizationWorkspace')
@@ -41,8 +41,14 @@ import {
         </form>
       }
       @if (visiblePage(); as result) {
+        @if (!invitations) {
+          <label class="field mt-4">
+            {{ tr('البحث في صفحة الموظفين', 'Search this employee page') }}
+            <input #search type="search" [value]="query()" (input)="query.set(search.value)" />
+          </label>
+        }
         <div class="grid gap-3 mt-4">
-          @for (entry of result.data; track entry.id) {
+          @for (entry of results(); track entry.id) {
             <article class="card grid gap-2 break-words">
               @if ('user' in entry) {
                 <h2 dir="auto">{{ entry.user.first_name }} {{ entry.user.last_name }}</h2>
@@ -93,6 +99,16 @@ import {
                 </h2>
                 <p>{{ status(entry.is_expired ? 'expired' : entry.status) }}</p>
                 <p>{{ entry.expires_at | date: 'mediumDate' }}</p>
+                @if (entry.status === 'pending') {
+                  <button
+                    type="button"
+                    class="button secondary justify-self-start"
+                    [disabled]="busy()"
+                    (click)="reissue(id, entry.email)"
+                  >
+                    {{ tr('إعادة إصدار الدعوة', 'Reissue invitation') }}
+                  </button>
+                }
               }
             </article>
           } @empty {
@@ -127,6 +143,7 @@ export class OrganizationTeam extends OwnerEditor {
   private readonly organizations = inject(OrganizationApi);
   private readonly permissions = inject(AuthPermissions);
   protected readonly invitations = this.route.snapshot.data['invitations'] === true;
+  protected readonly query = signal('');
   protected readonly page = signal(1);
   protected readonly email = new FormControl('', {
     nonNullable: true,
@@ -147,6 +164,17 @@ export class OrganizationTeam extends OwnerEditor {
     const entry = this.result();
     return entry?.organization === this.organization() ? entry.page : null;
   });
+
+  protected readonly results = computed(() =>
+    (this.visiblePage()?.data ?? []).filter(
+      (entry) =>
+        !('user' in entry) ||
+        [entry.user.first_name, entry.user.last_name, entry.user.email]
+          .join(' ')
+          .toLocaleLowerCase()
+          .includes(this.query().trim().toLocaleLowerCase()),
+    ),
+  );
 
   constructor() {
     super();
@@ -177,11 +205,26 @@ export class OrganizationTeam extends OwnerEditor {
 
   protected invite(organization: number) {
     if (this.email.invalid || this.organization() !== organization) return;
+    this.sendInvitation(organization, this.email.value.trim(), true);
+  }
+
+  protected reissue(organization: number, email: string) {
+    if (
+      this.organization() !== organization ||
+      !window.confirm(
+        this.tr('إعادة إصدار الدعوة لهذا الموظف؟', 'Reissue this employee invitation?'),
+      )
+    )
+      return;
+    this.sendInvitation(organization, email, false);
+  }
+
+  private sendInvitation(organization: number, email: string, resetForm: boolean) {
     this.notice.set(null);
-    this.mutate(this.organizations.invite(organization, this.email.value.trim()), () => {
+    this.mutate(this.organizations.invite(organization, email), () => {
       if (this.organization() !== organization) return;
       this.notice.set(organization);
-      this.email.reset();
+      if (resetForm) this.email.reset();
       this.page.set(1);
       this.revision.update((value) => value + 1);
     });

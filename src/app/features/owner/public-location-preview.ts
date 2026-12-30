@@ -45,7 +45,13 @@ export function publicCenter(
       @if (showEdit()) {
         <a
           class="text-link"
-          [routerLink]="['/account/owner/properties', property().id, 'edit']"
+          [routerLink]="[
+            property().organization_id
+              ? '/account/organization/properties'
+              : '/account/owner/properties',
+            property().id,
+            'edit',
+          ]"
           [queryParams]="{ location: true }"
         >
           {{ tr('مراجعة موقع العقار', 'Review property location') }}

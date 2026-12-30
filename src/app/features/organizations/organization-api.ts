@@ -1,6 +1,7 @@
+import type { Contact, Listing, ManagedProperty, Renewal } from '../owner/owner-api';
 import { HttpClient } from '@angular/common/http';
-import { inject, Injectable } from '@angular/core';
-import { switchMap } from 'rxjs';
+import { inject, Injectable, signal } from '@angular/core';
+import { switchMap, tap } from 'rxjs';
 import { ApiService } from '../../core/api/api.service';
 import { Envelope, OrganizationSummary } from '../../core/api/models';
 
@@ -23,6 +24,9 @@ export interface OrganizationProfileFields {
   email: string | null;
   phone: string | null;
   website_url: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  location_id?: string | null;
 }
 
 export interface OrganizationProfile extends OrganizationSummary {
@@ -32,6 +36,10 @@ export interface OrganizationProfile extends OrganizationSummary {
   email?: string | null;
   phone?: string | null;
   website_url?: string | null;
+  logo_url?: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  location_id?: string | null;
   registration_number?: string | null;
   license_number?: string | null;
 }
@@ -65,10 +73,33 @@ export interface OrganizationMember {
   job_title: string | null;
 }
 
+export interface OrganizationDashboardData {
+  total_properties: number;
+  listings_by_status: Record<Listing['publication_status'], number>;
+  active_listings: number;
+  effective_expired_listings: number;
+  expiring_listings: number;
+  pending_renewals: number;
+  incoming_contact_requests: number;
+  pending_contact_approvals: number;
+  active_employees?: number;
+  pending_invitations?: number;
+}
+
+interface ScopedPage<T> extends OrganizationPage<T> {
+  meta: { total: number };
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrganizationApi {
   private readonly http = inject(HttpClient);
   private readonly session = inject(ApiService);
+  private readonly profileVersion = signal(0);
+  readonly profileRevision = this.profileVersion.asReadonly();
+
+  refreshProfile() {
+    this.profileVersion.update((version) => version + 1);
+  }
   private readonly options = {
     headers: { Accept: 'application/json' },
     transferCache: false,
@@ -106,17 +137,16 @@ export class OrganizationApi {
   }
 
   updateProfile(organization: number, body: OrganizationProfileFields) {
-    return this.session
-      .csrf()
-      .pipe(
-        switchMap(() =>
-          this.http.patch<Envelope<OrganizationProfile>>(
-            `/api/v1/organizations/${organization}`,
-            body,
-            this.options,
-          ),
+    return this.session.csrf().pipe(
+      switchMap(() =>
+        this.http.patch<Envelope<OrganizationProfile>>(
+          `/api/v1/organizations/${organization}`,
+          body,
+          this.options,
         ),
-      );
+      ),
+      tap(() => this.refreshProfile()),
+    );
   }
 
   team(organization: number, page: number) {
@@ -174,26 +204,56 @@ export class OrganizationApi {
       );
   }
 
-  properties(organization: number, page: number) {
-    return this.http.get<
-      OrganizationPage<{ id: string; organization_id: number; total_area: string }>
-    >('/api/v1/advertiser/properties', {
-      ...this.options,
-      params: { organization_id: organization, page },
-    });
+  dashboard(organization: number) {
+    return this.http.get<Envelope<OrganizationDashboardData>>(
+      `/api/v1/organizations/${organization}/dashboard`,
+      this.options,
+    );
   }
 
-  listings(page: number) {
-    return this.http.get<
-      OrganizationPage<{
-        id: number;
-        organization_id: number | null;
-        title: string;
-        publication_status: string;
-      }>
-    >('/api/v1/advertiser/listings', {
+  properties(organization: number, page: number, status = '') {
+    return this.collection<ManagedProperty>(
+      organization,
+      'properties',
+      page,
+      status ? { availability_status: status } : {},
+    );
+  }
+
+  listings(organization: number, page: number, status = '') {
+    return this.collection<Listing>(
+      organization,
+      'listings',
+      page,
+      status ? { publication_status: status } : {},
+    );
+  }
+
+  contacts(organization: number, page: number, status = '') {
+    return this.collection<Contact>(
+      organization,
+      'contact-requests',
+      page,
+      status ? { status } : {},
+    );
+  }
+
+  renewals(organization: number, page: number, status = '') {
+    return this.http.get<{ data: Renewal[]; next_page_url: string | null; total: number }>(
+      `/api/v1/organizations/${organization}/renewals`,
+      { ...this.options, params: { page, ...(status ? { status } : {}) } },
+    );
+  }
+
+  private collection<T>(
+    organization: number,
+    collection: string,
+    page: number,
+    filters: Record<string, string>,
+  ) {
+    return this.http.get<ScopedPage<T>>(`/api/v1/organizations/${organization}/${collection}`, {
       ...this.options,
-      params: { page },
+      params: { page, ...filters },
     });
   }
 

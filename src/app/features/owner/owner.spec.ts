@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpEventType, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -95,11 +95,19 @@ describe('owner API contracts', () => {
   it('uses multipart image and verification document collection keys', () => {
     const { api, http } = configure();
     const file = new File(['image'], 'photo.jpg', { type: 'image/jpeg' });
-    api.upload('test-property', [file]).subscribe();
+    const progress: number[] = [];
+    let completed = false;
+    api
+      .upload('test-property', [file], (value) => progress.push(value))
+      .subscribe(() => (completed = true));
     const upload = http.expectOne('/api/v1/advertiser/properties/test-property/media');
     expect(upload.request.body.getAll('images[]')).toEqual([file]);
     expect(upload.request.headers.has('Content-Type')).toBe(false);
+    upload.event({ type: HttpEventType.UploadProgress, loaded: 3, total: 4 });
+    expect(progress).toEqual([75]);
+    expect(completed).toBe(false);
     upload.flush({ data: [] });
+    expect(completed).toBe(true);
     api.submitVerification('test-property', [file]).subscribe();
     const verification = http.expectOne(
       '/api/v1/advertiser/properties/test-property/verifications',
@@ -127,6 +135,19 @@ describe('owner API contracts', () => {
     const note = http.expectOne('/api/v1/advertiser/contact-requests/12/notes');
     expect(note.request.body).toEqual({ body: 'Private' });
     note.flush({ data: { id: 12 } });
+  });
+
+  it('submits consent only with contact approval and keeps rejection independent of CRM status', () => {
+    const { api, http } = configure();
+    for (const decision of ['approved', 'rejected', 'revoked'] as const) {
+      api.contactDecision(12, decision).subscribe();
+      const request = http.expectOne('/api/v1/advertiser/contact-requests/12/decision');
+      expect(request.request.method).toBe('POST');
+      expect(request.request.body).toEqual(
+        decision === 'approved' ? { decision, consent: true } : { decision },
+      );
+      request.flush({ data: { id: 12, status: 'new', decision } });
+    }
   });
 
   it('passes a duplicate renewal conflict through without issuing another request', () => {

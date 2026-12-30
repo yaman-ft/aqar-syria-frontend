@@ -1,9 +1,11 @@
 import { PublicLocationPreview } from './public-location-preview';
 import { OwnerRequestState } from './owner-request-state';
+import { HttpErrorResponse } from '@angular/common/http';
+import { MarketApi } from '../public/market-api';
 import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, throwError } from 'rxjs';
 import {
   effectiveStatus,
   HistoryKind,
@@ -23,9 +25,10 @@ import { OwnerPage } from './owner-page';
   templateUrl: './owner-listing.html',
 })
 export class OwnerListing extends OwnerPage {
+  private readonly market = inject(MarketApi);
   private readonly router = inject(Router);
   protected readonly id = Number(this.route.snapshot.paramMap.get('id'));
-  protected readonly base = ['/account/owner/listings', this.id];
+  protected readonly base = [this.workspace + '/listings', this.id];
   protected readonly historyMode = this.route.snapshot.data['history'] === true;
   protected readonly listing = signal<Listing | null>(null);
   protected readonly property = signal<Property | null>(null);
@@ -54,6 +57,7 @@ export class OwnerListing extends OwnerPage {
   });
   protected readonly canRenew = computed(
     () =>
+      this.manager() &&
       this.status() === 'expired' &&
       !this.pendingRenewal() &&
       this.property()?.availability_status === 'available' &&
@@ -81,18 +85,48 @@ export class OwnerListing extends OwnerPage {
         this.revision();
         const kind = this.kind();
         const page = this.page();
-        return this.api.listing(this.id).pipe(
+        return this.scoped(this.api.listing(this.id, this.organizationScope)).pipe(
           switchMap((listing) =>
             forkJoin({
               listing: of(listing),
               currencies: this.api.references('currencies'),
+              publicDetail:
+                this.organizationScope &&
+                !this.historyMode &&
+                effectiveStatus(listing) === 'published'
+                  ? this.market
+                      .details(listing.slug)
+                      .pipe(
+                        catchError((error) =>
+                          error instanceof HttpErrorResponse && error.status === 404
+                            ? of(null)
+                            : throwError(() => error),
+                        ),
+                      )
+                  : of(null),
+              renewals:
+                this.organizationScope &&
+                !this.historyMode &&
+                effectiveStatus(listing) === 'expired'
+                  ? this.api.history(this.id, 'renewals', 1)
+                  : of(null),
               history: this.historyMode ? this.api.history(this.id, kind, page) : of(null),
-              property: this.historyMode ? of(null) : this.api.property(listing.property_id),
-              images: this.historyMode
-                ? of([])
-                : listing.uses_media_snapshot
-                  ? of(listing.reviewed_images ?? [])
-                  : this.api.media(listing.property_id),
+              property:
+                this.historyMode || !this.manager()
+                  ? of(null)
+                  : this.organizationScope
+                    ? this.scoped(this.api.managedProperty(listing.property_id)).pipe(
+                        map((property) => ({ ...property, location_trail: [] })),
+                      )
+                    : this.api.property(listing.property_id),
+              images:
+                this.historyMode ||
+                !this.manager() ||
+                (this.organizationScope && listing.publication_status !== 'draft')
+                  ? of([])
+                  : listing.uses_media_snapshot
+                    ? of(listing.reviewed_images ?? [])
+                    : this.api.media(listing.property_id),
               amenities: this.historyMode ? of([]) : this.api.references('amenities'),
               types: this.historyMode ? of([]) : this.api.references('property-types'),
               reviews:
@@ -104,14 +138,19 @@ export class OwnerListing extends OwnerPage {
         );
       },
       (data) => {
-        this.listing.set(data.listing);
+        this.listing.set(
+          data.publicDetail ? { ...data.listing, publicly_visible: true } : data.listing,
+        );
         this.currencies.set(data.currencies);
         this.history.set(data.history);
         this.property.set(data.property);
-        this.images.set(data.images);
+        this.images.set(data.publicDetail ? [...data.publicDetail.media] : data.images);
         this.amenities.set(data.amenities);
         this.types.set(data.types);
-        this.pendingRenewal.set(data.listing.latest_renewal === 'pending');
+        this.pendingRenewal.set(
+          data.listing.latest_renewal === 'pending' ||
+            data.renewals?.data.some((item) => item.status === 'pending') === true,
+        );
         this.reviewReason.set(
           data.reviews?.data.find((item) => item.decision === 'rejected')?.reason ?? null,
         );
@@ -147,6 +186,7 @@ export class OwnerListing extends OwnerPage {
   }
 
   protected act(action: 'submit' | 'renew' | 'close' | 'archive') {
+    if (!this.manager() || !this.listing()) return;
     const messages = {
       submit: this.tr(
         'يتطلب الإعلان موافقة الإدارة. تبدأ مدة النشر البالغة 15 يوماً بعد الموافقة. هل تريد الإرسال؟',
@@ -179,10 +219,14 @@ export class OwnerListing extends OwnerPage {
   }
 
   protected remove() {
-    if (window.confirm(this.tr('هل تريد حذف الإعلان؟', 'Delete this listing?'))) {
+    if (
+      this.manager() &&
+      this.listing() &&
+      window.confirm(this.tr('هل تريد حذف الإعلان؟', 'Delete this listing?'))
+    ) {
       this.mutate(
         this.api.deleteListing(this.id),
-        () => void this.router.navigate(['/account/owner/listings']),
+        () => void this.router.navigate([this.workspace + '/listings']),
       );
     }
   }

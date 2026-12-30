@@ -42,7 +42,7 @@
 @if (filters.length) {
   <label class="block mb-4"
     >{{ tr('الحالة', 'Status') }}
-    <select class="owner-filter" (change)="filter($event)">
+    <select class="owner-filter" [value]="statusFilter()" (change)="filter($event)">
       <option value="">{{ tr('جميع الحالات', 'All statuses') }}</option>
       @for (choice of filters; track choice) {
         <option [value]="choice">{{ label(choice, locale.current()) }}</option>
@@ -52,6 +52,9 @@
 }
 <app-owner-request-state [loading]="loading()" [error]="error()" [fields]="fields()" />
 @if (!loading() && !error()) {
+  @if (total() !== null) {
+    <p>{{ tr('إجمالي السجلات', 'Total records') }} · {{ total() }}</p>
+  }
   <div class="owner-grid owner-records">
     @for (row of rows(); track row.id) {
       <article class="card owner-card">
@@ -62,6 +65,9 @@
           <a class="text-link" [routerLink]="rowLink(row)" dir="auto">{{ row.title }}</a>
         </h2>
         <span class="owner-badge">{{ label(row.status, locale.current()) }}</span>
+        @if (row.decision) {
+          <span class="owner-badge">{{ decisionLabel(row.decision, locale.current()) }}</span>
+        }
         @if (row.verification) {
           <span class="owner-badge">{{ label(row.verification, locale.current()) }}</span>
         }

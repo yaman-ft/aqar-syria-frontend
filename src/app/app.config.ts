@@ -1,6 +1,6 @@
 import { DOCUMENT, registerLocaleData } from '@angular/common';
 import arabicLocale from '@angular/common/locales/ar';
-import { provideHttpClient, withXsrfConfiguration } from '@angular/common/http';
+import { provideHttpClient, withXhr, withXsrfConfiguration } from '@angular/common/http';
 import { ApplicationConfig, inject, provideBrowserGlobalErrorListeners } from '@angular/core';
 import {
   ActivatedRouteSnapshot,
@@ -41,6 +41,7 @@ export const appConfig: ApplicationConfig = {
       }),
     ),
     provideHttpClient(
+      withXhr(),
       withXsrfConfiguration({ cookieName: 'XSRF-TOKEN', headerName: 'X-XSRF-TOKEN' }),
     ),
   ],

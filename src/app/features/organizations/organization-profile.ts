@@ -1,7 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
+import { Location } from '../owner/owner-api';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { OwnerEditor } from '../owner/owner-editor';
 import { OwnerRequestState } from '../owner/owner-request-state';
@@ -48,6 +49,43 @@ import { OrganizationApi, OrganizationProfile as Profile } from './organization-
             >{{ tr('هاتف المؤسسة', 'Organization phone')
             }}<input type="tel" formControlName="phone" maxlength="32"
           /></label>
+          <label class="field">
+            {{ tr('واتساب المكتب', 'Office WhatsApp') }}
+            <input type="tel" formControlName="whatsapp" maxlength="32" />
+          </label>
+          <label class="field">
+            {{ tr('عنوان المكتب', 'Office address') }}
+            <input formControlName="address" maxlength="500" />
+          </label>
+          <label class="field">
+            {{ tr('المحافظة', 'Governorate') }}
+            <select #region [value]="governorate()" (change)="chooseGovernorate(region.value)">
+              <option value="">{{ tr('اختر المحافظة', 'Select a governorate') }}</option>
+              @for (entry of governorates(); track entry.id) {
+                <option [value]="entry.id">{{ name(entry) }}</option>
+              }
+            </select>
+          </label>
+          @if (governorate()) {
+            <label class="field">
+              {{ tr('المدينة أو المنطقة', 'City or area') }}
+              <select formControlName="location_id">
+                <option [value]="governorate()">{{ tr('المحافظة', 'Governorate') }}</option>
+                @for (entry of cities(); track entry.id) {
+                  <option [value]="entry.id">{{ name(entry) }}</option>
+                }
+              </select>
+            </label>
+          } @else if (form.controls.location_id.value) {
+            <p class="muted">
+              {{
+                tr(
+                  'الموقع الحالي محفوظ. اختر محافظة لتعديله.',
+                  'The current location is saved. Select a governorate to change it.'
+                )
+              }}
+            </p>
+          }
           <label class="field"
             >{{ tr('الموقع الإلكتروني', 'Website')
             }}<input type="url" formControlName="website_url" maxlength="2048"
@@ -59,6 +97,9 @@ import { OrganizationApi, OrganizationProfile as Profile } from './organization-
           >
             {{ tr('حفظ التغييرات', 'Save changes') }}
           </button>
+          @if (saved()) {
+            <p role="status">{{ tr('حُفظت إعدادات المكتب.', 'Office settings saved.') }}</p>
+          }
         </form>
         @if (entry.license_number || entry.registration_number) {
           <section class="card grid gap-2 mt-4">
@@ -99,17 +140,52 @@ export class OrganizationProfile extends OwnerEditor {
     verified: 'identityVerified',
     rejected: 'identityRejected',
   } as const;
+  protected readonly governorate = signal('');
+  protected readonly governorates = signal<Location[]>([]);
+  protected readonly cities = signal<Location[]>([]);
+  protected readonly saved = signal(false);
   protected readonly form = inject(NonNullableFormBuilder).group({
     name_ar: ['', [Validators.required, Validators.maxLength(150)]],
     name_en: ['', [Validators.required, Validators.maxLength(150)]],
     email: ['', [Validators.email, Validators.maxLength(255)]],
     phone: ['', Validators.maxLength(32)],
     description: ['', Validators.maxLength(5000)],
+    address: ['', Validators.maxLength(500)],
+    whatsapp: ['', Validators.maxLength(32)],
+    location_id: '',
+
     website_url: ['', [Validators.pattern(/^https:\/\//), Validators.maxLength(2048)]],
   });
 
   constructor() {
     super();
+    this.watch(
+      () =>
+        this.api.references('countries').pipe(
+          switchMap((countries) => {
+            const country = countries.find((value) => value.code === 'SY');
+            return country
+              ? this.api
+                  .locations({ country_id: country.id, type: 'governorate', per_page: 100 })
+                  .pipe(map((page) => page.data))
+              : of([]);
+          }),
+        ),
+      (entries) => this.governorates.set(entries),
+    );
+    this.watch(
+      () => {
+        const parent = this.governorate();
+        this.cities.set([]);
+        return parent
+          ? this.api
+              .locations({ parent_id: parent, type: 'city', per_page: 100 })
+              .pipe(map((page) => page.data))
+          : of([]);
+      },
+      (entries) => this.cities.set(entries),
+    );
+
     this.watch(
       () => {
         const id = this.organization();
@@ -124,6 +200,12 @@ export class OrganizationProfile extends OwnerEditor {
     );
   }
 
+  protected chooseGovernorate(id: string) {
+    this.governorate.set(id);
+    this.form.controls.location_id.setValue(id);
+    this.form.controls.location_id.markAsDirty();
+  }
+
   protected dirty() {
     return this.form.dirty;
   }
@@ -135,6 +217,7 @@ export class OrganizationProfile extends OwnerEditor {
       this.error.set('invalid');
       return;
     }
+    this.saved.set(false);
     this.mutate(
       this.organizations.updateProfile(id, {
         name_ar: value.name_ar.trim(),
@@ -143,9 +226,15 @@ export class OrganizationProfile extends OwnerEditor {
         phone: value.phone.trim() || null,
         website_url: value.website_url.trim() || null,
         description: value.description.trim() || null,
+        address: value.address.trim() || null,
+        whatsapp: value.whatsapp.trim() || null,
+        location_id: value.location_id || null,
       }),
       (result) => {
-        if (id === this.organization()) this.load(result.data);
+        if (id === this.organization()) {
+          this.load(result.data);
+          this.saved.set(true);
+        }
       },
     );
   }
@@ -159,6 +248,9 @@ export class OrganizationProfile extends OwnerEditor {
       phone: profile.phone ?? '',
       website_url: profile.website_url ?? '',
       description: profile.description ?? '',
+      address: profile.address ?? '',
+      whatsapp: profile.whatsapp ?? '',
+      location_id: profile.location_id ?? '',
     });
   }
 }
