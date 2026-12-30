@@ -9,10 +9,11 @@ import { ApiService } from '../core/api/api.service';
 import { catchError, of, switchMap, timeout } from 'rxjs';
 import { BrandLogo } from '../shared/brand-logo';
 import { NotificationCount } from '../features/account/notification-count';
+import { Notifications } from '../features/account/notifications';
 
 @Component({
   selector: 'app-market-header',
-  imports: [RouterLink, RouterLinkActive, BrandLogo],
+  imports: [RouterLink, RouterLinkActive, BrandLogo, Notifications],
   templateUrl: './market-header.html',
   styleUrl: './market-header.css',
   host: { '[class.account-header]': 'compact()' },

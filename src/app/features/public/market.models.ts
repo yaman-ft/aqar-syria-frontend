@@ -9,9 +9,21 @@ export interface CatalogEntry<I = number> {
 export interface Location extends CatalogEntry<string> {
   country_id: number;
   parent_id: string | null;
-  location_type: 'country' | 'governorate' | 'city' | 'district';
+  location_type: LocationType;
   requires_client_confirmation?: boolean;
 }
+export const locationTypes = [
+  'country',
+  'governorate',
+  'district',
+  'subdistrict',
+  'city',
+  'town',
+  'village',
+  'neighborhood',
+  'locality',
+] as const;
+export type LocationType = (typeof locationTypes)[number];
 export interface Currency extends CatalogEntry {
   symbol: string;
   decimal_places: number;

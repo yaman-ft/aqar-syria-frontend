@@ -7,6 +7,7 @@ export interface Notice {
   id: number;
   message: Message;
   tone: NoticeTone;
+  dedupeKey: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -16,11 +17,11 @@ export class Feedback {
   private nextId = 0;
   readonly notices = this.queue.asReadonly();
 
-  show(message: Message, tone: NoticeTone = 'info') {
-    if (this.queue().some((notice) => notice.message === message && notice.tone === tone)) return;
+  show(message: Message, tone: NoticeTone = 'info', dedupeKey = `${tone}:${message}`) {
+    if (this.queue().some((notice) => notice.dedupeKey === dedupeKey)) return;
     if (this.queue().length >= 4) this.dismiss(this.queue()[0].id);
     const id = ++this.nextId;
-    this.queue.update((queue) => [...queue, { id, message, tone }]);
+    this.queue.update((queue) => [...queue, { id, message, tone, dedupeKey }]);
     if (tone === 'success')
       this.timers.set(
         id,

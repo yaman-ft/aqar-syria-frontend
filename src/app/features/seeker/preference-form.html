@@ -87,7 +87,7 @@
                       />
                       {{ name(place, locale.current()) }}
                     </label>
-                    @if (place.location_type !== 'district') {
+                    @if (canBrowseLocation(place)) {
                       <button
                         type="button"
                         class="text-link min-h-11"

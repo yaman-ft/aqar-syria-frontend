@@ -9,6 +9,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Feedback } from '../../core/feedback/feedback.service';
 import { Locale } from '../../core/locale';
 import { AccountMarketApi } from './account-market-api';
+import { NotificationCount } from './notification-count';
 
 @Component({
   selector: 'app-contact-action',
@@ -96,6 +97,7 @@ export class ContactAction {
   protected readonly router = inject(Router);
   private readonly api = inject(AccountMarketApi);
   private readonly feedback = inject(Feedback);
+  private readonly notifications = inject(NotificationCount);
   private readonly destroy = inject(DestroyRef);
   private readonly sentRequest = signal<{ account: number; listing: number } | null>(null);
   protected readonly sent = computed(() => {
@@ -145,6 +147,7 @@ export class ContactAction {
           dialog.close();
           this.form.reset();
           this.feedback.show('contactSent', 'success');
+          this.notifications.refreshContactRequests();
         },
         error: (error) => {
           if (account !== this.auth.user()?.id || listing !== this.listingId()) return;

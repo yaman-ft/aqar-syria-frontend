@@ -14,6 +14,7 @@ describe('company account routing', () => {
       status: 'active',
       email_verified_at: verified ? '2026-12-29T00:00:00Z' : null,
       authorization_roles: [],
+      account_category: 'company',
       registration_intent: 'company',
       available_workspaces: ['company_onboarding'],
       organization_application: null,
@@ -69,11 +70,25 @@ describe('company account routing', () => {
 
   it('keeps an ordinary owner in the personal workspace', () => {
     const auth = permissions({
+      account_category: 'owner',
       registration_intent: 'owner',
       marketplace_capabilities: ['owner_workspace'],
       available_workspaces: ['owner_workspace'],
     });
     expect(auth.landing()).toBe('/account/owner');
+    expect(auth.canApplyAsCompany()).toBe(false);
+  });
+
+  it('routes an employee only to the dedicated employee workspace', () => {
+    const auth = permissions({
+      account_category: 'employee',
+      registration_intent: null,
+      available_workspaces: ['organization_workspace'],
+      marketplace_capabilities: ['organization_workspace'],
+      organization_memberships: [{ id: 2, organization_id: 3, roles: ['company_employee'] }],
+    });
+    expect(auth.landing()).toBe('/account/employee');
+    expect(auth.has('employee_workspace')).toBe(true);
     expect(auth.canApplyAsCompany()).toBe(false);
   });
 });

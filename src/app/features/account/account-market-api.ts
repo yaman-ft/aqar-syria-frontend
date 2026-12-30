@@ -25,8 +25,12 @@ export interface Favorite {
   listing: PublicListing | null;
 }
 
-interface NotificationEntry {
+export interface NotificationEntry {
   personal_contact_request_id?: number | null;
+  contact_request_id?: number | null;
+  listing_id?: number | null;
+  listing_title?: string | null;
+  authorized_destination?: 'seeker_contact_request' | 'advertiser_contact_request' | null;
   id: number;
   type: string;
   transition: string | null;
@@ -107,7 +111,13 @@ export class AccountMarketApi {
       )
       .pipe(
         map((response) => {
-          for (const item of response.data) requireSafeIds(item.id);
+          for (const item of response.data) {
+            requireSafeIds(item.id);
+            if (item.contact_request_id !== undefined && item.contact_request_id !== null)
+              requireSafeIds(item.contact_request_id);
+            if (item.listing_id !== undefined && item.listing_id !== null)
+              requireSafeIds(item.listing_id);
+          }
           return response;
         }),
       );

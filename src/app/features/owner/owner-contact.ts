@@ -6,6 +6,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { map, of } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { NotificationCount } from '../account/notification-count';
+import { Feedback } from '../../core/feedback/feedback.service';
 import { Contact, ContactDecision, ContactStatus } from './owner-api';
 import { contactDecisionLabel, ownerLabel } from './owner-labels';
 import { OwnerPage } from './owner-page';
@@ -27,6 +28,7 @@ import { OwnerPage } from './owner-page';
 export class OwnerContact extends OwnerPage {
   protected readonly organizationMode = this.route.snapshot.data['organization'] === true;
   private readonly notifications = inject(NotificationCount);
+  private readonly contactFeedback = inject(Feedback);
   protected readonly consent = new FormControl(false, { nonNullable: true });
   protected readonly id = Number(this.route.snapshot.paramMap.get('id'));
   protected readonly contact = signal<Contact | null>(null);
@@ -93,7 +95,15 @@ export class OwnerContact extends OwnerPage {
     this.mutate(this.api.contactDecision(this.id, decision), () => {
       this.contact.set(null);
       this.consent.reset();
-      this.notifications.reload();
+      this.contactFeedback.show(
+        decision === 'approved'
+          ? 'contactApprovalSuccess'
+          : decision === 'rejected'
+            ? 'contactRejectionSuccess'
+            : 'contactRevocationSuccess',
+        'success',
+      );
+      this.notifications.refreshContactRequests();
       this.refresh.update((number) => number + 1);
     });
   }
@@ -110,9 +120,10 @@ export class OwnerContact extends OwnerPage {
       )
     )
       return;
-    this.mutate(this.api.contactStatus(this.id, status), () =>
-      this.refresh.update((number) => number + 1),
-    );
+    this.mutate(this.api.contactStatus(this.id, status), () => {
+      this.contactFeedback.show('contactStatusSuccess', 'success');
+      this.refresh.update((number) => number + 1);
+    });
   }
 
   private canManage() {
@@ -127,6 +138,7 @@ export class OwnerContact extends OwnerPage {
     if (!this.canManage() || this.note.invalid || !this.note.value.trim()) return;
     this.mutate(this.api.contactNote(this.id, this.note.value.trim()), () => {
       this.note.reset();
+      this.contactFeedback.show('contactNoteSuccess', 'success');
       this.refresh.update((number) => number + 1);
     });
   }

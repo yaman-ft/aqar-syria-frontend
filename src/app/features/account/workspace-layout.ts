@@ -64,6 +64,30 @@ const links = [
     capability: 'owner_workspace',
   },
   {
+    route: 'employee',
+    label: 'employeeWorkspace',
+    icon: 'pi-briefcase',
+    capability: 'employee_workspace',
+  },
+  {
+    route: 'employee/properties',
+    label: 'employeeAssignedProperties',
+    icon: 'pi-building',
+    capability: 'employee_workspace',
+  },
+  {
+    route: 'employee/listings',
+    label: 'employeeAssignedListings',
+    icon: 'pi-list',
+    capability: 'employee_workspace',
+  },
+  {
+    route: 'employee/contact-requests',
+    label: 'employeeContactRequests',
+    icon: 'pi-envelope',
+    capability: 'employee_workspace',
+  },
+  {
     route: 'organization',
     label: 'organizationWorkspace',
     icon: 'pi-building',
@@ -218,6 +242,16 @@ export class WorkspaceLayout {
   protected readonly navigation = computed(() =>
     links
       .filter((link) => link.route !== 'organizations' || !this.inOwnerWorkspace())
+      .filter(
+        (link) =>
+          link.route !== 'organizations' || this.auth.user()?.account_category === 'company',
+      )
+      .filter(
+        (link) =>
+          this.auth.user()?.account_category !== 'employee' ||
+          link.route.startsWith('employee') ||
+          ['profile', 'notifications', 'security'].includes(link.route),
+      )
       .filter(
         (link) =>
           'unverified' in link ||

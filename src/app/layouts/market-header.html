@@ -94,9 +94,10 @@
         }
         @if (auth.marketplaceEligible()) {
           @let unread = notificationCount.unread();
-          <a
+          <button
             class="header-icon"
-            routerLink="/account/notifications"
+            type="button"
+            popovertarget="market-notification-menu"
             [attr.aria-label]="
               unread ? locale.t('unreadNotifications') + ' ' + unread : locale.t('notifications')
             "
@@ -108,7 +109,10 @@
                 unread > 99 ? '99+' : unread
               }}</span>
             }
-          </a>
+          </button>
+          <div id="market-notification-menu" popover class="card account-menu">
+            <app-account-notifications [compact]="true" />
+          </div>
         }
 
         <button

@@ -11,6 +11,7 @@ import { LoadingIndicator } from '../../shared/loading-indicator';
 import { RequestFeedback } from '../../shared/request-feedback';
 import { MarketApi } from '../public/market-api';
 import { Amenity, AttributeDefinition, catalogName, Location } from '../public/market.models';
+import { canBrowseLocation } from '../public/location-hierarchy';
 import { readState } from '../public/read-state';
 import { safeId } from '../public/search-state';
 import {
@@ -118,6 +119,7 @@ export class PreferenceForm {
     max_area: 'maxArea',
   } as const;
   protected readonly name = catalogName;
+  protected readonly canBrowseLocation = canBrowseLocation;
   protected readonly operatorsFor = operatorsFor;
   protected readonly operatorLabels = operatorLabels;
   protected readonly importanceLabels = importanceLabels;

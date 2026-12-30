@@ -69,15 +69,38 @@
             >{{
               locationTrail().length
                 ? tr('موقع أكثر تحديداً', 'More specific location')
-                : tr('المحافظة', 'Governorate')
+                : locationLevel()
             }}
             <select (change)="chooseLocation($event)">
               <option value="">{{ tr('اختر الموقع', 'Select a location') }}</option>
               @for (location of locationOptions(); track location.id) {
-                <option [value]="location.id">{{ name(location) }}</option>
+                <option [value]="location.id" [disabled]="!isPropertyLocationSelectable(location)">
+                  {{ name(location) }}
+                </option>
               }
             </select>
           </label>
+        }
+        @if (locationParent() && (locationPage() > 1 || locationHasNext())) {
+          <div class="owner-actions" [attr.aria-label]="tr('صفحات المواقع', 'Location pages')">
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="locationPage() === 1"
+              (click)="changeLocationPage(-1)"
+            >
+              {{ tr('السابق', 'Previous') }}
+            </button>
+            <span aria-live="polite">{{ locationPage() }}</span>
+            <button
+              type="button"
+              class="button secondary"
+              [disabled]="!locationHasNext()"
+              (click)="changeLocationPage(1)"
+            >
+              {{ tr('التالي', 'Next') }}
+            </button>
+          </div>
         }
         <label
           >{{ tr('العنوان الخاص', 'Private address') }}<input formControlName="private_address"

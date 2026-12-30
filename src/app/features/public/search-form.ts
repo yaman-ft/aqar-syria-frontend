@@ -20,6 +20,7 @@ import { catchError, distinctUntilChanged, of, startWith, switchMap } from 'rxjs
 import { Locale } from '../../core/locale';
 import { MarketApi } from './market-api';
 import { AttributeDefinition, catalogName, Location } from './market.models';
+import { canBrowseLocation } from './location-hierarchy';
 import { readState } from './read-state';
 import {
   AttributeOperator,
@@ -230,7 +231,7 @@ export class SearchForm {
     const ids = this.selectedLocations();
     return this.governorate() && ids.length === 1
       ? this.hierarchy().find(
-          ({ location }) => location.id === ids[0] && location.location_type !== 'district',
+          ({ location }) => location.id === ids[0] && canBrowseLocation(location),
         )?.location
       : undefined;
   });

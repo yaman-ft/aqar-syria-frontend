@@ -75,7 +75,7 @@ export const existingApplicationGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const permissions = inject(AuthPermissions);
   const router = inject(Router);
-  if (auth.user()?.registration_intent !== 'company') return true;
+  if (auth.user()?.account_category !== 'company') return true;
   return router.parseUrl(
     permissions.canApplyAsCompany() ? '/account/company-onboarding' : permissions.landing(),
   );
@@ -86,7 +86,25 @@ export const organizationContextGuard: CanActivateFn = () => {
   const router = inject(Router);
   return auth
     .refreshContext()
-    .pipe(map((context) => (context ? true : router.parseUrl('/account/organization'))));
+    .pipe(
+      map((context) =>
+        context
+          ? true
+          : router.parseUrl(
+              auth.user()?.account_category === 'employee'
+                ? '/account/employee'
+                : '/account/organization',
+            ),
+      ),
+    );
+};
+
+export const employeeWorkspaceGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.user()?.account_category === 'employee'
+    ? true
+    : router.parseUrl(inject(AuthPermissions).landing());
 };
 
 export const organizationManagerGuard: CanActivateFn = () => {
@@ -95,7 +113,12 @@ export const organizationManagerGuard: CanActivateFn = () => {
   const router = inject(Router);
   return auth.refreshContext().pipe(
     map((context) => {
-      if (!context) return router.parseUrl('/account/organization');
+      if (!context)
+        return router.parseUrl(
+          auth.user()?.account_category === 'employee'
+            ? '/account/employee'
+            : '/account/organization',
+        );
       return permissions.hasOrganizationRole('company_admin') ||
         permissions.hasOrganizationRole('developer')
         ? true

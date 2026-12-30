@@ -13,6 +13,7 @@ import { safeId } from '../public/search-state';
 import { slugPattern } from '../public/market.models';
 import { contactDecisionLabel } from '../owner/owner-labels';
 import { AccountMarketApi } from './account-market-api';
+import { NotificationCount } from './notification-count';
 
 @Component({
   host: { '(window:focus)': 'reload()' },
@@ -148,6 +149,7 @@ export class SentContacts {
   protected readonly locale = inject(Locale);
   private readonly auth = inject(AuthService);
   private readonly api = inject(AccountMarketApi);
+  private readonly notifications = inject(NotificationCount);
   protected readonly rawId = inject(ActivatedRoute).snapshot.paramMap.get('id');
   protected readonly id = this.rawId && safeId(this.rawId) ? Number(this.rawId) : null;
   protected readonly slugPattern = slugPattern;
@@ -167,6 +169,7 @@ export class SentContacts {
     user: this.permissions.has('contact_requests') ? this.auth.user()?.id : null,
     page: this.page(),
     version: this.version(),
+    contacts: this.notifications.contactChanges(),
   }));
   protected readonly state = toSignal(
     toObservable(this.query).pipe(

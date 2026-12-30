@@ -6,6 +6,7 @@ import { Observable, finalize, map } from 'rxjs';
 import { apiError } from '../../core/api/api-error';
 import { AuthPermissions } from '../../core/auth/auth-permissions';
 import { AuthService } from '../../core/auth/auth.service';
+import { Feedback } from '../../core/feedback/feedback.service';
 import { Locale } from '../../core/locale';
 import { OwnerApi } from './owner-api';
 
@@ -24,6 +25,7 @@ export abstract class OwnerPage {
   protected readonly account = this.auth.user()?.id;
 
   private readonly scopePermissions = inject(AuthPermissions);
+  private readonly feedback = inject(Feedback);
   protected readonly organizationScope = this.route.snapshot.data['organization'] === true;
   protected readonly activeScopeId = computed(() => this.auth.context()?.organization.id);
   protected readonly scopeId = this.organizationScope
@@ -94,6 +96,7 @@ export abstract class OwnerPage {
         error: (err) => {
           if (!this.scopeActive()) return;
           this.error.set(apiError(err));
+          this.feedback.show(apiError(err), 'error');
           if (err instanceof HttpErrorResponse && err.status === 422)
             this.fields.set(err.error?.errors ?? {});
         },

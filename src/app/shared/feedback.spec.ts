@@ -20,6 +20,14 @@ describe('Marketplace feedback', () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
   });
 
+  it('deduplicates the same notification event but keeps separate events visible', () => {
+    const feedback = TestBed.inject(Feedback);
+    feedback.show('contactRequestReceived', 'info', 'notification:1');
+    feedback.show('contactRequestReceived', 'info', 'notification:1');
+    feedback.show('contactRequestReceived', 'info', 'notification:2');
+    expect(feedback.notices()).toHaveLength(2);
+  });
+
   it('initializes CSRF and shows confirmation only after Laravel accepts the request', async () => {
     TestBed.configureTestingModule({
       providers: [

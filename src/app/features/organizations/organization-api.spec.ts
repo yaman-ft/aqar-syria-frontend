@@ -78,6 +78,12 @@ describe('Phase 17 organization contracts', () => {
     request.flush({ data: { status: 'accepted' } });
   });
 
+  it('keeps employee invitation management separate from the authenticated legacy response', () => {
+    api.respond('reject', 'b'.repeat(64)).subscribe();
+    http.expectOne('/sanctum/csrf-cookie').flush(null);
+    http.expectOne('/api/v1/invitations/reject').flush({ data: { status: 'rejected' } });
+  });
+
   it('keeps property and listing assignments on their distinct endpoints', () => {
     api
       .assign({ kind: 'properties', id: '53791558-eb6c-4f25-8967-92498c24e174' }, 7, true)

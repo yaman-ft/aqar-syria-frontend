@@ -7,6 +7,7 @@ import {
   Listing,
   OrganizationContext,
   OrganizationSummary,
+  EmployeeInvitation,
   ProfileUpdate,
   requireSafeIds,
   User,
@@ -68,6 +69,37 @@ export class ApiService {
     password_confirmation: string;
   }) {
     return this.http.post('/api/v1/reset-password', data, options);
+  }
+  inspectEmployeeInvitation(token: string) {
+    return this.http
+      .post<Envelope<EmployeeInvitation>>(
+        '/api/v1/employee-invitations/inspect',
+        { token },
+        options,
+      )
+      .pipe(
+        map(({ data }) => {
+          requireSafeIds(data.organization.id);
+          return data;
+        }),
+      );
+  }
+  registerEmployee(data: {
+    token: string;
+    first_name: string;
+    last_name: string;
+    phone?: string | null;
+    password: string;
+    password_confirmation: string;
+  }) {
+    return this.http.post<{ account: Envelope<User>['data']; message: string }>(
+      '/api/v1/employee-invitations/register',
+      data,
+      { ...options, observe: 'response' },
+    );
+  }
+  declineEmployeeInvitation(token: string) {
+    return this.http.post('/api/v1/employee-invitations/decline', { token }, options);
   }
   organizationContext() {
     return this.http

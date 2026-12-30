@@ -5,6 +5,7 @@ import {
   existingApplicationGuard,
   authGuard,
   workspaceGuard,
+  employeeWorkspaceGuard,
 } from '../../core/auth/auth.guard';
 
 export const accountRoutes: Routes = [
@@ -36,6 +37,13 @@ export const accountRoutes: Routes = [
     canActivateChild: [workspaceGuard('owner_workspace')],
     loadComponent: () => import('../owner/owner-shell').then((m) => m.OwnerShell),
     loadChildren: () => import('../owner/owner.routes').then((m) => m.ownerRoutes),
+  },
+  {
+    path: 'employee',
+    canActivate: [workspaceGuard('employee_workspace'), employeeWorkspaceGuard],
+    loadComponent: () =>
+      import('../organizations/employee-workspace').then((m) => m.EmployeeWorkspace),
+    loadChildren: () => import('../organizations/employee.routes').then((m) => m.employeeRoutes),
   },
   {
     path: 'organizations',

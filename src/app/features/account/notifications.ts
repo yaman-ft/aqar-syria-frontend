@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
@@ -42,7 +41,7 @@ const transitions: ReadonlyMap<string, Message> = new Map([
 
 @Component({
   selector: 'app-account-notifications',
-  imports: [DatePipe, LoadingIndicator, RequestFeedback, RouterLink],
+  imports: [LoadingIndicator, RequestFeedback, RouterLink],
   template: `
     @if (compact()) {
       <div class="flex flex-wrap justify-between gap-2 mb-3">
@@ -73,6 +72,7 @@ const transitions: ReadonlyMap<string, Message> = new Map([
             <li class="card flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p>
+                  <i class="pi" [class]="icon(item.type)" aria-hidden="true"></i>
                   <strong
                     ><bdi>{{
                       item.type === 'contact' && item.transition === 'created'
@@ -84,8 +84,18 @@ const transitions: ReadonlyMap<string, Message> = new Map([
                 @if (description(item.transition); as message) {
                   <p>{{ message }}</p>
                 }
+                @if (item.listing_title) {
+                  <p class="muted">
+                    <bdi>{{ item.listing_title }}</bdi>
+                  </p>
+                }
                 @if (
-                  destinationFor(item.type, item.transition, item.personal_contact_request_id);
+                  destinationFor(
+                    item.type,
+                    item.transition,
+                    item.contact_request_id ?? item.personal_contact_request_id,
+                    item.authorized_destination
+                  );
                   as destination
                 ) {
                   <a class="text-link block" [routerLink]="destination.route">{{
@@ -93,7 +103,7 @@ const transitions: ReadonlyMap<string, Message> = new Map([
                   }}</a>
                 }
                 <time class="muted" [attr.datetime]="item.created_at">{{
-                  item.created_at | date: 'mediumDate'
+                  relativeTime(item.created_at)
                 }}</time>
               </div>
               @if (!compact() && !item.read_at) {
@@ -168,19 +178,25 @@ export class Notifications {
     type: string,
     transition: string | null,
     contactId?: number | null,
+    authorizedDestination?: string | null,
   ): { route: string; label: Message } | null {
     if (type === 'organization_application')
       return { route: '/account/organizations', label: 'organizationApplications' };
     if (
       type === 'contact' &&
       transition &&
-      ['approved', 'rejected', 'revoked'].includes(transition) &&
+      ['sent', 'approved', 'rejected', 'revoked'].includes(transition) &&
       this.permissions.has('contact_requests')
     ) {
       return {
-        route: this.permissions.has('seeker_workspace')
-          ? '/account/seeker/contact-requests'
-          : '/account/contact-requests',
+        route:
+          authorizedDestination === 'seeker_contact_request' && contactId
+            ? (this.permissions.has('seeker_workspace')
+                ? '/account/seeker/contact-requests/'
+                : '/account/contact-requests/') + contactId
+            : this.permissions.has('seeker_workspace')
+              ? '/account/seeker/contact-requests'
+              : '/account/contact-requests',
         label: 'openContactNotification',
       };
     }
@@ -192,10 +208,17 @@ export class Notifications {
       case 'listing_renewal':
         return { route: '/account/owner/renewals', label: 'ownerRenewals' };
       case 'contact':
-        return transition === 'created'
+        return transition === 'created' || transition?.endsWith('_confirmed')
           ? contactId && Number.isSafeInteger(contactId) && contactId > 0
             ? {
-                route: '/account/owner/contact-requests/' + contactId,
+                route:
+                  authorizedDestination === 'advertiser_contact_request'
+                    ? this.permissions.has('employee_workspace')
+                      ? '/account/employee/contact-requests/' + contactId
+                      : this.permissions.has('organization_workspace')
+                        ? '/account/organization/contact-requests/' + contactId
+                        : '/account/owner/contact-requests/' + contactId
+                    : '/account/owner/contact-requests/' + contactId,
                 label: 'openContactNotification',
               }
             : null
@@ -208,7 +231,39 @@ export class Notifications {
   protected label(type: string) {
     return this.locale.t(categories.get(type) ?? 'notifications');
   }
+  protected icon(type: string) {
+    return (
+      {
+        contact: 'pi-envelope',
+        listing: 'pi-home',
+        listing_renewal: 'pi-refresh',
+        listing_reminder: 'pi-clock',
+        verification: 'pi-verified',
+        report: 'pi-flag',
+        organization_application: 'pi-building',
+      }[type] ?? 'pi-bell'
+    );
+  }
+  protected relativeTime(iso: string) {
+    const seconds = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+    const [value, unit] =
+      seconds < 60
+        ? [seconds, 'second']
+        : seconds < 3600
+          ? [Math.round(seconds / 60), 'minute']
+          : seconds < 86400
+            ? [Math.round(seconds / 3600), 'hour']
+            : [Math.round(seconds / 86400), 'day'];
+    return new Intl.RelativeTimeFormat(this.locale.current(), { numeric: 'auto' }).format(
+      -value,
+      unit as Intl.RelativeTimeFormatUnit,
+    );
+  }
   protected description(transition: string | null) {
+    if (transition === 'sent') return this.locale.t('contactRequestSent');
+    if (transition === 'approval_confirmed') return this.locale.t('contactApprovalConfirmed');
+    if (transition === 'rejection_confirmed') return this.locale.t('contactRejectionConfirmed');
+    if (transition === 'revocation_confirmed') return this.locale.t('contactRevocationConfirmed');
     if (transition === 'approved' || transition === 'rejected' || transition === 'revoked') {
       const language = this.locale.current();
       return {

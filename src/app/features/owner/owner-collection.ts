@@ -18,6 +18,7 @@ import {
 import { OrganizationApi } from '../organizations/organization-api';
 import { contactDecisionLabel, ownerLabel } from './owner-labels';
 import { OwnerPage } from './owner-page';
+import { NotificationCount } from '../account/notification-count';
 
 interface Row {
   id: string | number;
@@ -63,6 +64,7 @@ export class OwnerCollection extends OwnerPage {
   protected readonly next = signal(false);
   protected readonly rows = signal<Row[]>([]);
   private readonly organizations = inject(OrganizationApi);
+  private readonly notifications = inject(NotificationCount);
   protected readonly total = signal<number | null>(null);
   protected readonly statusFilter = signal(
     this.filters.find((value) => value === this.route.snapshot.queryParamMap.get('status')) ?? '',
@@ -95,7 +97,10 @@ export class OwnerCollection extends OwnerPage {
       );
     }
     this.watch(
-      () => this.load(this.page(), this.statusFilter(), this.locale.current()),
+      () => {
+        const contactRevision = this.kind === 'contacts' ? this.notifications.contactChanges() : 0;
+        return this.load(this.page(), this.statusFilter(), this.locale.current(), contactRevision);
+      },
       ({ rows, next, total }) => {
         this.total.set(total ?? null);
         this.rows.set(rows);
@@ -132,7 +137,9 @@ export class OwnerCollection extends OwnerPage {
     page: number,
     status: string,
     language: string,
+    _contactRevision = 0,
   ): Observable<{ rows: Row[]; next: boolean; total?: number }> {
+    void _contactRevision;
     switch (this.kind) {
       case 'properties':
         return this.api.properties(page, this.propertyFilters()).pipe(

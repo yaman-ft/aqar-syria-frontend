@@ -12,6 +12,13 @@ export class AuthPermissions {
 
   has(capability: MarketplaceCapability) {
     const user = this.auth.user();
+    if (capability === 'employee_workspace') {
+      return (
+        this.auth.marketplaceEligible() &&
+        user?.account_category === 'employee' &&
+        user.available_workspaces?.includes('organization_workspace') === true
+      );
+    }
     if (!this.auth.marketplaceEligible() || !user?.marketplace_capabilities?.includes(capability))
       return false;
     if (capability !== 'organization_workspace' || !user.available_workspaces) return true;
@@ -32,7 +39,7 @@ export class AuthPermissions {
     const user = this.auth.user();
     return (
       this.auth.marketplaceEligible() &&
-      user?.registration_intent === 'company' &&
+      user?.account_category === 'company' &&
       user.available_workspaces?.includes('company_onboarding') === true &&
       user.account_capabilities?.submit_organization_application === true &&
       (user.organization_application === null ||
@@ -42,9 +49,13 @@ export class AuthPermissions {
 
   landing() {
     if (this.auth.state().kind === 'unverified') return '/auth/verify-email';
+    const category = this.auth.user()?.account_category;
+    if (category === 'employee') return '/account/employee';
+    if (category === 'seeker') return '/account/seeker';
+    if (category === 'owner') return '/account/owner';
     if (this.has('organization_workspace')) return '/account/organization';
     const user = this.auth.user();
-    if (this.auth.marketplaceEligible() && user?.registration_intent === 'company') {
+    if (this.auth.marketplaceEligible() && user?.account_category === 'company') {
       if (!user.organization_application && this.canApplyAsCompany())
         return '/account/company-onboarding';
       if (user.account_capabilities?.view_organization_applications)

@@ -3,6 +3,7 @@ import { HttpClient, HttpEventType } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
 import { filter, map, tap } from 'rxjs';
 import { requireSafeIds } from '../../core/api/models';
+import type { LocationType } from '../public/market.models';
 
 export const availability = ['available', 'reserved', 'sold', 'rented', 'unavailable'] as const;
 export const listingStates = [
@@ -27,7 +28,7 @@ export interface Reference {
 export interface Location extends Omit<Reference, 'id'> {
   id: string;
   parent_id: string | null;
-  location_type: string;
+  location_type: LocationType;
 }
 export interface Attribute extends Reference {
   data_type: 'integer' | 'decimal' | 'boolean' | 'text' | 'date' | 'single_select' | 'multi_select';

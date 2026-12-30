@@ -27,6 +27,7 @@ import { MapCanvas, MapPin } from '../public/map/map-canvas';
 import { PublicLocationPreview } from './public-location-preview';
 import { OwnerEditor } from './owner-editor';
 import { ownerLabel } from './owner-labels';
+import { locationLevelLabel } from '../public/location-hierarchy';
 
 export function attributeValidator(definition: Attribute): ValidatorFn {
   return (control) => {
@@ -153,6 +154,8 @@ export class PropertyEditor extends OwnerEditor {
   protected readonly locationTrail = signal<Location[]>([]);
   protected readonly locationParent = signal('');
   protected readonly locationOptions = signal<Location[]>([]);
+  protected readonly locationPage = signal(1);
+  protected readonly locationHasNext = signal(false);
   protected readonly steps = [
     { ar: 'النوع', en: 'Property type' },
     { ar: 'الموقع', en: 'Location' },
@@ -200,15 +203,16 @@ export class PropertyEditor extends OwnerEditor {
             const syria = data.countries.find((country) => country.code === 'SY');
             if (!syria) throw new Error('Missing Syria catalog');
             return this.api
-              .locations({ country_id: syria.id, type: 'governorate' })
-              .pipe(map((locations) => ({ ...data, locations: locations.data })));
+              .locations({ country_id: syria.id, type: 'governorate', per_page: 100 })
+              .pipe(map((page) => ({ ...data, locationPage: page })));
           }),
         ),
       (result) => {
         this.types.set(result.types);
         this.amenities.set(result.amenities);
-        this.locations.set(result.locations);
-        this.locationOptions.set(result.locations);
+        this.locations.set(result.locationPage.data);
+        this.locationOptions.set(result.locationPage.data);
+        this.locationHasNext.set(Boolean(result.locationPage.links.next));
         if (result.property) this.restore(result.property);
       },
     );
@@ -238,11 +242,14 @@ export class PropertyEditor extends OwnerEditor {
       () => {
         const parent = this.locationParent();
         return parent
-          ? this.api.locations({ parent_id: parent, per_page: 100 }).pipe(map((page) => page.data))
+          ? this.api.locations({ parent_id: parent, per_page: 100, page: this.locationPage() })
           : of(null);
       },
       (options) => {
-        if (options) this.locationOptions.set(options);
+        if (options) {
+          this.locationOptions.set(options.data);
+          this.locationHasNext.set(Boolean(options.links.next));
+        }
       },
     );
   }
@@ -270,12 +277,13 @@ export class PropertyEditor extends OwnerEditor {
   protected chooseLocation(event: Event) {
     const id = (event.target as HTMLSelectElement).value;
     const entry = this.locationOptions().find((option) => option.id === id);
-    if (!entry) return;
+    if (!entry || !this.isPropertyLocationSelectable(entry)) return;
     this.locationTrail.update((trail) => [...trail, entry]);
     this.form.controls.location_id.setValue(id);
     this.form.controls.location_id.markAsDirty();
     this.locationOptions.set([]);
     this.locationParent.set(id);
+    this.locationPage.set(1);
   }
 
   protected pick(point: { latitude: number; longitude: number }) {
@@ -289,8 +297,23 @@ export class PropertyEditor extends OwnerEditor {
     this.locationParent.set('');
     this.locationTrail.set([]);
     this.locationOptions.set(this.locations());
+    this.locationPage.set(1);
+    this.locationHasNext.set(false);
     this.form.controls.location_id.setValue('');
     this.form.controls.location_id.markAsDirty();
+  }
+
+  protected changeLocationPage(delta: number) {
+    this.locationPage.update((page) => Math.max(1, Math.min(10000, page + delta)));
+  }
+
+  protected locationLevel() {
+    const type = this.locationOptions()[0]?.location_type;
+    return type ? locationLevelLabel(type, this.locale.current()) : this.tr('الموقع', 'Location');
+  }
+
+  protected isPropertyLocationSelectable(location: Location) {
+    return location.location_type === 'city' || location.location_type === 'district';
   }
 
   protected toggleAmenity(id: number, event: Event) {

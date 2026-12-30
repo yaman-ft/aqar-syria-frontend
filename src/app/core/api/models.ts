@@ -3,9 +3,16 @@ export interface Envelope<T> {
 }
 
 export interface User {
+  account_category?:
+    'seeker' | 'owner' | 'company' | 'employee' | 'developer' | 'website_admin' | null;
+  account_state?: 'active' | 'inactive' | 'legacy_conflict';
   registration_intent?: 'seeker' | 'owner' | 'company' | null;
   available_workspaces?: readonly (
-    'seeker_workspace' | 'owner_workspace' | 'organization_workspace' | 'company_onboarding'
+    | 'seeker_workspace'
+    | 'owner_workspace'
+    | 'organization_workspace'
+    | 'company_onboarding'
+    | 'employee_workspace'
   )[];
   organization_application?: {
     id: number;
@@ -54,6 +61,7 @@ export type MarketplaceCapability =
   | 'seeker_workspace'
   | 'owner_workspace'
   | 'organization_workspace'
+  | 'employee_workspace'
   | 'listing_favorites'
   | 'contact_requests';
 export type OrganizationRole = 'company_admin' | 'company_employee' | 'developer';
@@ -91,6 +99,13 @@ export interface OrganizationContext {
     membership_status: string;
     roles: readonly string[];
   };
+}
+
+export interface EmployeeInvitation {
+  email: string;
+  organization: { id: number; name_ar: string; name_en: string | null };
+  expires_at: string;
+  status: 'pending';
 }
 
 export function requireSafeIds(...ids: number[]): void {
