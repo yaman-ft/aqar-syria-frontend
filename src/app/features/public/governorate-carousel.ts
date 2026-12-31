@@ -88,9 +88,7 @@ const photos: Readonly<Record<string, string>> = {
           >
         </li>
       </ul>
-      <a class="muted text-sm text-link" href="/licenses/governorate-photographs.md">
-        {{ locale.current() === 'ar' ? 'مصادر الصور' : 'Photo credits' }}
-      </a>
+   
     </section>
   `,
   styles: ':host-context([dir=rtl]) .controls i { transform: scaleX(-1); }',
